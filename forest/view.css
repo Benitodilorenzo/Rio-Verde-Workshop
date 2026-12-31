@@ -1,0 +1,47 @@
+body[data-phase=labor] #schleier,body[data-phase=labor] #schwarz,body:not([data-phase=labor]) #rio-lab{display:none!important}
+#rio-lab{--mint:#e1ee9c;--forest:rgba(6,29,25,.89);--gap:clamp(14px,2.1vw,38px);position:fixed;inset:0;pointer-events:none;color:#f6f7e8;font:15px/1.35 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(#071c1666,transparent 23%,transparent 58%,#041b17a6)}
+#rio-lab button,#rio-lab select,#rio-lab input,#rl-handle,#rl-pad{pointer-events:auto}
+#rio-lab button{background:transparent;height:40px;padding:0 12px;border:0;gap:7px;white-space:nowrap;font-size:14px;letter-spacing:0;text-transform:none}
+#rio-lab button:hover{background:#365344;transform:none}
+#rio-lab button[aria-pressed=true],#rio-lab [data-do=play]{background:var(--mint);color:#152f25}
+#rio-lab button svg{width:18px;height:18px}
+.lab-title{position:absolute;top:var(--gap);left:var(--gap);display:flex;align-items:center;font:italic 35px/1 Georgia,serif;text-shadow:0 1px 5px #06120d75;gap:14px}
+.lab-title svg{color:var(--mint);width:45px;height:45px;stroke-width:1.4}
+#rio-lab small,#rl-mode{display:block;color:var(--mint);font:700 11px/1.4 "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:1.9px}
+.lab-title small,#rl-pos{display:block;margin-top:6px}
+.lab-meter,.lab-colors,.lab-dock>div,.lab-panel,#rl-show{background:var(--forest)!important;border:1px solid #d5efdc40!important;border-radius:26px;box-shadow:0 3px 22px #021b1514}
+.lab-meter,.lab-colors{position:absolute;right:var(--gap);top:var(--gap);display:flex;align-items:center;gap:13px;border-radius:17px;padding:13px 17px}
+.lab-meter div+div{padding-left:14px;border-left:1px solid #ffffff36}
+.lab-meter svg{width:90px;height:30px;color:var(--mint);stroke-width:1.8}
+#rio-lab .lab-meter small{font-size:10px;color:#b9d1c7}
+.lab-meter b{display:block;font-weight:600;margin-top:3px;font-size:17px}
+.lab-colors{top:calc(var(--gap) + 82px);font-size:13px;gap:11px;flex-wrap:wrap}
+.lab-colors i{display:inline-block;width:10px;height:10px;border-radius:9px;margin-right:5px}
+.lab-base{position:absolute;bottom:var(--gap);left:var(--gap);right:var(--gap);z-index:3}
+.lab-dock,.lab-row,#rl-track{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lab-dock>div{display:flex;align-items:center;gap:2px;padding:5px}
+.lab-dock>div:last-child{margin-left:auto}
+.lab-row{align-items:flex-end;text-shadow:0 1px 5px #041e18;margin-bottom:15px}
+.lab-keys{font-size:14px;white-space:pre}
+#rl-track{margin-bottom:16px;font-size:13px}
+#rl-track input{margin:0;flex:1;accent-color:var(--mint);height:18px}
+#rl-handle{position:absolute;top:0;bottom:0;transform:translateX(-50%);width:44px;background:linear-gradient(to right,transparent 47%,#f2ffe1 47%,#f2ffe1 53%,transparent 53%);display:grid;align-items:center;cursor:ew-resize;touch-action:none}
+#rl-handle span{color:#102b22;background:#f2ffe1;border-radius:50%;height:44px;line-height:39px;font-size:24px;text-align:center;box-shadow:0 3px 12px #0005}
+.lab-panel{position:absolute;right:0;bottom:calc(100% + 24px);padding:17px 20px;display:grid;gap:9px;min-width:315px;border-radius:16px;pointer-events:auto}
+.lab-panel label{display:flex;align-items:center;gap:10px}
+.lab-panel select{margin-left:auto}
+.lab-panel span{color:#cadfd0;font-size:13px}
+#rio-lab.rl-hide{background:none}
+#rio-lab.rl-hide>:not(#rl-show):not(#rl-mesh){visibility:hidden}
+#rl-show{position:absolute;right:var(--gap);bottom:var(--gap);opacity:0}
+#rl-show:focus,#rl-show:hover{opacity:1}
+#rl-nav{display:none;position:absolute;left:var(--gap);right:var(--gap);bottom:160px;align-items:center;justify-content:space-between}
+#rl-pad,#rio-lab [data-lift]{background:#102e27bb;border:1px solid #ffffff33;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;touch-action:none}
+#rl-pad span{width:32px;height:32px;border-radius:50%;background:#cfe9b9b8}
+#rio-lab [data-lift]{width:43px;height:43px;margin-top:3px}
+@media(max-width:1130px){#rio-lab button{padding:0 9px}#rio-lab :is([data-do=zen],[data-do=walk],[data-do=fly]) span{display:none}}
+@media(max-width:870px){.lab-keys,.lab-meter svg,#rio-lab [data-do=play] span,#rio-lab [data-do=home]{display:none}.lab-dock{gap:4px}.lab-meter{padding:10px}.lab-title{font-size:27px}.lab-title svg{width:34px}.lab-colors{max-width:90%}#rl-pos{font-size:13px}}
+@media(max-width:690px){#rio-lab .lab-dock button span,.lab-title svg,.lab-meter>div:last-child{display:none}.lab-dock{flex-wrap:wrap;justify-content:flex-start}.lab-dock>div{gap:0;padding:3px}#rio-lab button{height:34px;padding:0 7px}.lab-meter b{font-size:15px}.lab-panel{min-width:265px;padding:10px 12px}.lab-colors{gap:6px;top:80px;padding:8px}#rl-nav{bottom:165px}}
+@media(max-width:480px){.lab-dock>div:nth-child(2){order:-1;flex:1}#rio-lab .lab-dock>div:first-child{order:2;flex:1}#rio-lab .lab-dock>div button{flex:1}#rio-lab .lab-dock button:is([data-do=walk],[data-do=fly],[data-do=play]) span{display:inline}}
+@media(pointer:coarse){#rl-nav{display:flex}#rl-show{opacity:.6}.lab-keys{display:none}}
+@media(max-height:520px){.lab-title small,.lab-keys,#rl-mode{display:none}.lab-row,#rl-track{margin-bottom:7px}.lab-panel{gap:4px;bottom:calc(100% + 8px);padding:10px}.lab-meter{padding:6px 12px}.lab-colors{top:70px}#rl-nav{bottom:108px}}

@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.webp binary
+*.wasm binary
+*.png binary
+*.jpg binary
+*.glb binary
+runtime/Data/*.js binary
+runtime/media.json binary
+runtime/wind-data.js binary

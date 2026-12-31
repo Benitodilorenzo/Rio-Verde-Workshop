@@ -1,0 +1,30 @@
+Río Verde Workshop
+
+Getting started
+Extract the entire ZIP and open Workshop.html in Chrome or Edge with WebGPU enabled. Keep the Data and Modules folders alongside Workshop.html. The portable workshop runs locally without a server or Node.js.
+
+Use Plant, Forest Lab and Game to switch views. The workshop loads one world preview at a time. Allow time for the GPU to create impostors on first use. If memory is limited, return to Plant and close other instances.
+
+Plant editor
+Select a species and choose Next variant. Enter 0 to return to the base model. The same template, growth stage, variant number and precision reproduce the same starting shape. Randomize a single component to keep the other seeds. Use Undo to step back. Save a GLB to keep an editable model or copy the blueprint to save its settings as text. The editor accepts earlier blueprints as well.
+
+Rainforest uses soft light and haze. Reference uses warmer sunlight and cooler shadows. Both use the same camera and geometry. Use Approach for an eight-direction run or Flyover to inspect the crown from above. Pick an LOD to hold that level, including Impostor only. Auto LOD restores normal transitions.
+
+Open Wind & rig to simulate wind and inspect the skeleton. Choose Record loop to store motion for this model. Record again after changing the simulation. Storm includes heavy rain in the preview. Rain is not part of the recording.
+
+Using a variant in the forest
+1. Wait until generation finishes. Open Collection and check which forest model your variant replaces. Models outside the initial collection get a suggested slot. Check the fit when the size or shape changes substantially.
+2. Select Apply before moving on to another species. Opening a preview or exporting also applies the pending variant. To replace a stock model with an unchanged base model, select Apply explicitly.
+3. Original restores a forest slot and keeps your current design open in the editor. Save changes writes the assigned variants, textures and wind to JSON. Load changes updates only the slots in that file. Save a GLB separately if you want to edit a plant again.
+4. Where browser storage is available, local assignments are tied to the browser profile and file path. Before moving the workshop, use Save changes. After moving, use Load changes. Existing collection files remain compatible.
+
+Exporting
+Export Both creates Rio-Verde.zip. Extract it and open Forest-Lab.html or Play.html. They share Scene.js and Data. Export Lab and Export Game each produce an independent ZIP. Keep the files together. Previously exported copies do not change when you edit the collection.
+
+Forest Lab controls
+Space plays or pauses the tour. F switches between walking and flying. Use WASD to move, E and Q to climb and descend, Shift to speed up and drag to look around. B looks straight down. G shows the wireframe slider. L colors the detail levels. N cycles through calm, wind and storm. H hides or restores the controls.
+
+Game controls
+Choose River race or Free flight. Open Controls for keyboard, mouse and gamepad instructions. N also changes wind in the game. If your browser blocks gamepad access, open the exported game directly.
+
+The plant editor has its own camera and lighting. Use the previews to judge the model in context. The chase camera can hide foliage that blocks the macaw. Wind animates the visible branches and canopy. Collision shapes and precomputed shadows use the resting pose.

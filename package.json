@@ -1,0 +1,10 @@
+{
+  "name": "rio-verde-workshop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm ci --prefix engine",
+    "build": "node build/start.mjs",
+    "check": "node tests/package.mjs && node tests/roots.mjs && node tests/english.mjs"
+  }
+}

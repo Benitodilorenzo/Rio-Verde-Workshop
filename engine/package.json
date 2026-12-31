@@ -1,0 +1,25 @@
+{
+  "name": "rio-verde-generator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "crowns": "node checks/crown-test.mjs",
+    "pretest": "node editor/build.mjs && node renderer/build.mjs",
+    "test": "node checks/template-test.mjs && node checks/dome-test.mjs && node checks/forest-test.mjs && node checks/wind-test.mjs",
+    "build": "node editor/build.mjs",
+    "kernel": "node editor/build-kernel.mjs",
+    "module": "node renderer/build.mjs",
+    "vegetation": "node vegetation/build.mjs",
+    "culling-test": "node checks/vegetation-test.mjs",
+    "all": "npm run build && npm run module && npm run vegetation"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "sharp": "^0.34.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright-core": "1.56.1"
+  }
+}

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- Three.js
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#071e1c">
+<title>Río Verde · Flight of the Macaw</title>
+<style>:root{--gold:#ffdf8d;--hell:#fffdf0;--glas:rgba(6,29,25,.73);--gruen:#102e27;--line:rgba(230,249,228,.22);--rand:clamp(23px,3.8vw,82px);--serif:Georgia,'Times New Roman',serif;color-scheme:dark;font:16px/1.5 'Segoe UI',system-ui,sans-serif}
+*,*:before,*:after{box-sizing:border-box}
+body{margin:0;color:var(--hell);background:#071e1c;overflow:hidden;user-select:none;touch-action:none}
+[hidden],.zeichen{display:none!important}
+#welt,#schleier,#schwarz,#spiel,#modal,#seite{position:fixed;inset:0;width:100%;height:100%;display:block}
+#welt{cursor:grab}#welt:active{cursor:grabbing}
+svg{display:block;flex-shrink:0;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+svg use[href="#ara"]{stroke-width:2}
+button,input,select{font:inherit;color:inherit;accent-color:var(--gold);touch-action:manipulation;cursor:pointer}
+button{border:1px solid var(--line);border-radius:100px;background:var(--glas);height:50px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:12px;padding:0 23px;transition:background .16s,box-shadow .16s,transform .15s;border-color:rgba(248,255,235,.34);line-height:1.2}
+button:hover{background:#275447;transform:translateY(-2px);border-color:#fbf5d686}
+button:active{transform:translateY(0)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid ivory;outline-offset:4px}
+button.primaer{background:var(--gold);color:#182b21;border:0;box-shadow:0 10px 24px #081e1729;font-weight:700}
+button.primaer:hover{background:#ffedbb;box-shadow:0 4px 26px #eec45c40}button.primaer:active{background:#f8cc6b}
+.rund{padding:0;width:44px;height:44px;border-radius:50%;border-color:#ffffea4d;backdrop-filter:blur(13px)}.rund svg{width:20px;height:20px}
+.kicker,.titel,h3,.art span,.marke span,#flugart,.zahl b{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.195em;color:var(--gold)}
+h1,h2,p{margin:0;font-weight:400}
+h1{font:italic 400 clamp(70px,8.52vw,176px)/1.07 var(--serif);letter-spacing:-.061em;text-shadow:0 2px 21px #09291e4f}
+#schleier{pointer-events:none;will-change:opacity;background:linear-gradient(90deg,rgba(0,20,17,.92),rgba(4,26,21,.66) 28%,rgba(4,19,17,.13) 54%,transparent 71%),linear-gradient(0deg,#041e1cd4,transparent 30%,transparent 84%,#00130f60);opacity:0;transition:opacity .55s}
+#schwarz{z-index:6;pointer-events:none;background:#001411;opacity:0}
+#laden{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 63% 19%,#285d4f,transparent 57%),radial-gradient(ellipse at 15% 86%,#123b2b,transparent 57%),#071c18;z-index:8}
+#laden:before{content:'';position:absolute;inset:0;background:repeating-radial-gradient(ellipse at 50% 45%,transparent 0,transparent 54px,#fff9bd0b 55px,transparent 56px);pointer-events:none}
+#laden h1{font-size:clamp(62px,7vw,125px);margin:7px 0 42px}
+.sonne{display:flex;align-items:center;justify-content:center;width:89px;height:89px;margin:0 auto 34px;border-radius:50%;border:1px solid #ffdf8d92;box-shadow:0 0 0 8px #f7e99d15,0 0 0 24px #ffefb90b;color:var(--gold)}
+.sonne svg{width:63px;height:63px;animation:flug 3s ease-in-out infinite}
+@keyframes flug{50%{transform:translate(1px,-5px) rotate(4deg)}}
+.meter{height:3px;border-radius:8px;background:#d6e5cb26;overflow:hidden}
+.meter i{display:block;height:100%;background:#ffe5a0;width:0;transition:width .34s}
+.row{display:flex;gap:24px;justify-content:space-between;font-size:13px;font-weight:400;color:#dfece4;margin-top:12px}
+#status{max-width:min(65vw,550px);text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}
+#anteil{color:var(--gold)}#nochmal{margin-top:24px}
+#haupt,#fuss{position:fixed;left:var(--rand);right:var(--rand);display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#haupt{top:clamp(23px,4.7vh,69px);z-index:4}
+#haupt button,#fuss button{pointer-events:auto}
+.marke,.toprechts,.aktionen,.art,#fuss button,.schule,#menu .kicker{display:flex;align-items:center}
+.marke{gap:11px;font:italic 28px/1 var(--serif);letter-spacing:-.043em;text-shadow:0 1px 14px #071612}
+.marke span,.art span{display:block;font:700 9px/1.3 'Segoe UI',system-ui,sans-serif;letter-spacing:.22em;margin-top:6px;color:#f5e4bd}
+.marke svg{width:48px;height:48px;color:var(--gold)}
+.toprechts{gap:9px}#fps{font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--glas);border-radius:40px;padding:9px 16px;font-variant-numeric:tabular-nums;margin-right:6px;backdrop-filter:blur(12px)}
+#menu{position:fixed;left:7.45vw;top:50%;transform:translateY(-50%);max-width:51vw}
+#menu .kicker{gap:15px;font-size:clamp(11px,.8vw,14px)}
+#menu .kicker i{width:39px;height:1px;background:var(--gold)}
+#menu h1{margin:.16em 0 .11em -.035em}
+.titel{font-size:clamp(13px,1.05vw,20px);letter-spacing:.42em}
+#menu p{font-size:clamp(16px,1.18vw,22px);max-width:min(39vw,485px);line-height:1.62;color:#f6faf1;margin:clamp(19px,3.55vh,44px) 0 clamp(25px,4vh,52px);text-wrap:balance;text-shadow:0 1px 10px #081b1d}
+.aktionen{gap:13px;flex-wrap:wrap}
+.aktionen button{font-size:clamp(16px,1.08vw,20px);height:clamp(53px,6.42vh,72px);padding:0 clamp(22px,1.86vw,37px)}
+.aktionen .primaer svg:last-child{margin-left:17px}
+.schule,#fuss button,button.dezent{border:none;background:none;box-shadow:none;padding:0 2px;font-size:14px;color:#e5efdf;gap:10px;font-weight:500;height:40px}
+.schule{margin-top:13px;color:#f7ecd5}
+.schule svg{width:14px;height:14px;color:var(--gold)}
+.schule:hover,#fuss button:hover,.dezent:hover{color:var(--gold)}
+#bester{color:#d8e6d8b8;margin-top:2px;font-size:13px;text-shadow:0 1px 8px #071612}
+#fuss{bottom:4.7vh;justify-content:flex-start;gap:34px}
+#fuss .art{margin-left:auto;text-shadow:0 1px 9px #0f2718}
+#fuss button svg{color:var(--gold)}
+.art{gap:14px}.art em{font:italic 24px/1 var(--serif)}.art span{color:#edeedb}
+.art i{height:40px;width:3px;border-radius:10px;background:linear-gradient(#dd472a 0 43%,#ffd64d 43% 68%,#4995dd 68%)}
+body[data-phase=menu] #schleier,body[data-phase=laden] #schleier{opacity:1}
+body:not([data-phase=menu]) #menu,body:not([data-phase=menu]) #fuss,body[data-phase=menu] #pausieren,body:not([data-phase=laden]) #laden,body:not([data-phase=flug]) #spiel,body:not([data-phase=menu]) .marke{display:none}
+body:not([data-phase=menu]) #haupt{justify-content:flex-end;top:24px;right:26px}
+body:not([data-phase=menu]):not([data-phase=flug]) #haupt{display:none}
+#spiel{pointer-events:none;text-shadow:0 2px 10px #041e18cc;z-index:3;background:linear-gradient(#081d1c66,transparent 17%,transparent 81%,#071c1c6b)}
+#spiel button{pointer-events:auto}
+.kapitel,#tafel,#anzeige,#hilfe,#aktion,#nachricht,#bonus,#fortschritt,#warnung,#ziel,#sitzmarker{position:absolute}
+.kapitel{left:34px;top:25px}#ort{font:italic 31px/1.17 var(--serif);letter-spacing:-.032em;margin-top:3px}
+#spur{display:flex;gap:4px;margin-top:12px}
+#spur i{display:block;width:12px;height:3px;background:#fffffd61;border-radius:2px;box-shadow:0 1px 4px #0d140f57}
+#spur .voll{background:var(--gold)}
+#tafel{top:24px;left:50%;transform:translateX(-50%);display:flex;background:var(--glas);padding:13px 4px;border-radius:100px;border:1px solid var(--line);font-size:14px;font-weight:650;backdrop-filter:blur(13px);font-variant-numeric:tabular-nums}
+#tafel>span{display:flex;align-items:center;gap:6px;padding:0 20px;line-height:18px}
+#tafel>span+span{border-left:1px solid var(--line)}
+.gold{color:var(--gold)}
+#tafel svg{height:18px;width:18px}
+#ziel,#sitzmarker{will-change:transform,opacity;left:0;top:0;display:flex;flex-direction:column;align-items:center;width:114px;height:78px;margin-left:-57px;margin-top:-17px;font-size:13px;font-variant-numeric:tabular-nums;color:#ffefb1}
+#zielicon,#sitzmarker svg{background:#092019af;color:var(--gold);border-radius:40px;border:1px solid #fbe09a9e;height:35px;width:35px;padding:6px;box-shadow:0 0 0 4px #fff3a321;display:grid;place-items:center}
+#sitzmarker svg{color:#d8ffd1;border-color:#c5ffc4a4}
+#ziel b{font-size:13px;text-shadow:0 1px 4px #031512,1px 0 6px black;margin-top:5px}
+#anzeige{left:34px;bottom:29px}
+.messer{display:flex;align-items:baseline;gap:7px;line-height:1;font-size:13px;font-variant-numeric:tabular-nums}
+.messer strong{font:500 32px/1.1 'Segoe UI',sans-serif;letter-spacing:-.04em}
+.messer svg{height:18px;width:18px;margin-right:2px;color:var(--gold)}
+.messer i{height:21px;width:1px;display:inline-block;background:var(--line);margin:0 12px}
+#flugart{font-size:10px;margin-top:9px;min-height:15px}
+#hilfe{right:32px;bottom:25px;font-size:13px;text-align:right;font-weight:500;color:#fff9ea}
+#hilfe div{line-height:30px}
+kbd{font:600 12px/1.2 'Segoe UI',system-ui,sans-serif;display:inline-block;padding:4px 6px;min-width:24px;text-align:center;border-radius:6px;background:#0b211e87;border:1px solid #ffffef63;box-shadow:0 1px #fff2;margin-right:4px;color:#ffffee}
+#aktion{left:50%;bottom:32px;transform:translateX(-50%);background:var(--gold);border:none;color:#142d21;white-space:nowrap;box-shadow:0 5px 25px #0e20194a}
+#aktion:hover{background:#ffeeb8}
+#aktion kbd{border-color:#131e1782;background:#fff2;color:#25382b;margin:0;padding:4px 9px}
+#nachricht,#warnung,#fortschritt,#bonus{left:50%;text-align:center;transform:translateX(-50%)}
+#nachricht{bottom:13%;font-size:16px;padding:7px 19px;border-radius:100px;background:var(--glas)}
+#warnung{top:14%;font-size:13px;color:#ffe7c0;padding:6px 14px;background:#632e1bc4;border-radius:100px}
+#bonus{top:30%;font:italic 30px var(--serif);color:var(--gold)}
+#fortschritt{top:12%;width:92%;text-shadow:0 2px 12px #051b12,0 1px 5px #051b12}
+#fortschritt h2{font:italic clamp(34px,3.8vw,82px)/1.21 var(--serif);letter-spacing:-.035em}
+#fortschritt p{font-size:16px}
+#finger{display:none}
+#blickhilfe{position:absolute;left:50%;transform:translateX(-50%);top:25px;height:40px;padding:4px 8px 4px 13px;color:#fffbeb;font-size:13px;gap:10px}
+#blickhilfe svg{width:18px;height:18px;color:var(--gold)}
+#tafel:not([hidden])~#blickhilfe{top:82px}
+#spiel:has(#warnung:not([hidden])) #blickhilfe{display:none}
+@media (max-width:915px){#spiel #blickhilfe{top:auto;bottom:19%;height:34px;padding:5px 11px;font-size:12px}#blickhilfe kbd{display:none}}
+@media (max-height:490px){#spiel #blickhilfe{left:28px;bottom:50%;width:35px;padding:4px}#blickhilfe span,#blickhilfe kbd{display:none}}
+#lenker{position:absolute;border-radius:50%;border:1px solid #fff9d266;transform:translate(-50%,-50%);background:radial-gradient(circle,#fffbdca6 0 2px,#0b241e19 3px 70%)}
+#lenker i{position:absolute;top:50%;left:50%;width:18px;height:18px;border:2px solid #fff9e3;border-radius:50%;box-shadow:0 1px 5px #05251caa;background:#ffdd6980}
+#warnung i,#linie i{display:block;height:3px;background:#fff3d436;border-radius:4px;overflow:hidden;margin:5px 5px 3px}
+#warnung i b,#linie i::before{content:'';display:block;width:100%;height:100%;transform-origin:left center;background:#ffdc91;transform:scaleX(var(--stand,1))}
+#linie{margin-top:-6px;font-size:13px;font-weight:600;letter-spacing:.01em}
+#linie i{margin:7px 0;width:145px}
+#linie.aktiv i::before{background:#a5edd9}
+#mausInfo{font-size:12px}
+@media (max-width:680px){#linie{font-size:11px}#linie i{width:93px}#mausInfo{display:none}}
+.aus #spiel,.aus #haupt{opacity:0;pointer-events:none}
+.aus #spiel button,.aus #haupt button{pointer-events:none}
+#modal,#seite{z-index:8;background:#051a17a3;display:grid;place-items:center;backdrop-filter:blur(13px);padding:22px;overscroll-behavior:contain}
+.blatt{max-height:calc(100dvh - 44px);overflow:auto;width:min(458px,100%);background:linear-gradient(135deg,#10362f,#0a211d);padding:clamp(23px,4vw,48px);border-radius:28px;border:1px solid var(--line);box-shadow:0 32px 88px #03181473;touch-action:pan-y;scrollbar-color:#97ab8c transparent;scrollbar-width:thin}
+.blatt h2{font:italic clamp(35px,3.4vw,53px)/1.09 var(--serif);letter-spacing:-.039em;margin:10px 0 27px}
+.blatt button:not(.rund){width:100%;margin-top:11px;font-size:15px}
+#seite{z-index:10;place-items:stretch end;padding:0;background:#00131080;backdrop-filter:none}
+#seite .blatt{border-radius:26px 0 0 26px;width:min(510px,100vw);height:100dvh;max-height:100dvh;position:relative;padding:38px}
+#schliessen{position:absolute;right:27px;top:28px}
+#seite h2{font-size:39px}
+h3{margin:25px 0 7px;padding-top:21px;border-top:1px solid var(--line)}
+dl{display:grid;grid-template-columns:37% 63%;align-items:center;font-size:14px;row-gap:8px}
+dd{margin:0;color:#e7f2e7}
+#seite p+p{margin-top:15px}
+label{display:flex;justify-content:space-between;align-items:center;font-size:15px;padding:7px 0;gap:12px}
+select{max-width:63%;font-size:14px;background:#112c25;border:1px solid var(--line);border-radius:7px;padding:8px}
+input[type=checkbox]{width:19px;height:19px}input[type=range]{width:44%}
+.klein{font-size:13px;line-height:1.58;color:#b9d1c3;margin:3px 0 11px}.latein{font:italic 23px var(--serif);color:var(--gold)}
+#seite #fertig{margin-top:26px}
+#ende{width:min(535px,100%);text-align:center}
+.sieg{height:58px;width:58px;margin:0 auto 22px;color:var(--gold)}
+.resultat{margin:23px 0 19px;display:flex;gap:10px;justify-content:space-around;font-variant-numeric:tabular-nums}
+.zahl b{display:block;color:#b9d1c3;font-size:10px}.zahl{font-size:24px;color:var(--gold)}
+
+
+@media (max-width:980px){
+  #menu{left:6.5vw;max-width:76vw}#menu h1{font-size:clamp(60px,10.8vw,95px)}
+  .aktionen button{padding:0 20px;font-size:15px;height:53px;gap:8px}
+  .aktionen .primaer svg:last-child{margin-left:4px}
+  #menu p{max-width:50vw}
+  #hilfe{display:none}
+  #tafel{top:26px;left:45%;font-size:13px;padding:10px 0}
+  #tafel>span{padding:0 12px}
+  .rund{width:37px;height:37px}
+  .toprechts{gap:6px}
+  #fps{position:absolute;top:50px;right:0;font-size:11px;padding:4px 11px}
+  #anzeige{left:26px;bottom:22px}
+  .messer strong{font-size:23px}
+  #ort{font-size:24px}
+}
+@media (max-height:680px){
+  #haupt{top:18px}#fuss{bottom:15px}
+  #menu{top:50%}#menu h1{font-size:clamp(54px,13vh,82px);margin-top:.09em}
+  #menu p{font-size:15px;line-height:1.41;margin:15px 0 18px;max-width:min(400px,54vw)}
+  .aktionen button{height:46px;font-size:15px}
+  .schule{font-size:13px;height:32px;margin-top:8px}
+  #bester{font-size:12px}
+  .marke{font-size:23px}
+  #aktion{bottom:18px;height:45px}
+  #fortschritt p{display:none}
+  #fortschritt{top:20%}
+}
+@media (max-width:720px),(max-height:500px){
+  #menu .kicker{font-size:10px}#menu .titel{font-size:11px}
+  #haupt .marke,.art,#hilfe,#full,#punkte,#spur{display:none!important}
+  #haupt{justify-content:flex-end}
+  #fuss{gap:20px}
+  #fuss button{font-size:13px}
+  #tafel{top:74px;left:18px;transform:none;padding:6px 0;font-size:12px}
+  .kapitel{top:17px;left:18px}
+  .kapitel>.kicker{font-size:9px}
+  body:not([data-phase=menu]) #haupt{top:16px;right:16px}
+  #aktion{bottom:17px;height:41px;font-size:14px}
+  #aktion kbd{display:none}
+  #anzeige{left:18px;bottom:71px}
+  #flugart{font-size:9px}
+  #seite .blatt{padding:28px 21px}
+}
+@media (max-width:610px) and (orientation:portrait){
+  #menu{top:auto;bottom:11%;max-width:90%;transform:none}
+  #menu h1{font-size:17vw}
+  #menu p{font-size:15px;max-width:90%;margin:16px 0 21px}
+  .aktionen{gap:8px}.aktionen button{padding:0 18px;font-size:14px}
+  .aktionen .primaer svg:last-child{display:none}
+  #schleier{background:linear-gradient(0deg,#001211f7,#081d18b3 46%,transparent 80%)}
+  #fuss{bottom:2.5%}
+  #fortschritt{top:22%;width:96%}#fortschritt p{font-size:13px}
+  #nachricht{width:84%;font-size:14px;bottom:25%}
+}
+@media (max-height:500px){
+  #menu h1{font-size:13vh}#menu p{font-size:13px;max-width:53vw;margin:10px 0 14px}
+  #menu .kicker,#bester{display:none}
+  #fuss{bottom:6px}
+  .aktionen button{font-size:13px;height:39px}
+  .schule{font-size:12px}
+  #fortschritt{top:12%}#fortschritt h2{font-size:25px}#fortschritt .kicker{font-size:9px}
+  #nachricht{bottom:19%;font-size:13px}
+}
+@media (pointer:coarse){
+ #finger{display:block}
+ #finger button{position:absolute;touch-action:none;width:70px;height:70px;padding:0;border-radius:50%;font-size:13px}
+ #finger #stick{bottom:20px;left:24px;width:114px;height:114px;display:grid;place-items:center;background:#05211d7a}
+ #finger i{width:52px;height:52px;background:#ffe38aa6;border-radius:50%;border:1px solid #fff9}
+ #finger #kraft{bottom:96px;right:27px}
+ #finger #bremse{bottom:22px;right:88px}
+ #anzeige{left:50%;transform:translateX(-50%);bottom:75px}
+ #aktion{bottom:19px;width:auto;z-index:3}
+ #aktion kbd,#hilfe{display:none}
+ #flugart{text-align:center}
+ #nachricht{bottom:max(148px,13%)}
+}
+@media (pointer:coarse) and (max-width:560px){
+ #finger #stick{width:90px;height:90px;bottom:26px;left:8px}
+ #finger i{width:40px;height:40px}
+ #finger #kraft,#finger #bremse{right:12px;width:62px;height:62px;font-size:12px}
+ #finger #kraft{bottom:90px}
+ #finger #bremse{bottom:18px}
+ #aktion,#anzeige{left:calc(50% + 10px);max-width:calc(100vw - 192px)}
+ #aktion{height:46px;font-size:13px;line-height:1.13;white-space:normal;padding:0 12px;bottom:20px}
+ #anzeige{bottom:79px}
+ .messer{gap:4px;font-size:11px;justify-content:center}
+ .messer strong{font-size:18px;white-space:nowrap}
+ .messer svg{display:none}
+ .messer i{height:15px;margin:0 3px}
+ #flugart{letter-spacing:.09em;line-height:1.25}
+ #nachricht{font-size:13px;padding:8px 13px;bottom:164px}
+ #warnung{top:120px;width:max-content;max-width:88vw}
+}
+@media (pointer:coarse) and (min-width:561px) and (max-height:540px){
+ #anzeige{top:68px;right:18px;bottom:auto;left:auto;transform:none}
+ body:has(#fps:not([hidden])) #anzeige{top:98px}
+ .messer{gap:4px;justify-content:flex-end;font-size:11px}
+ .messer strong{font-size:19px}
+ .messer svg{width:14px;height:14px}
+ .messer i{height:16px;margin:0 4px}
+ #flugart{text-align:right}
+ #nachricht{bottom:70px;font-size:13px;max-width:calc(100vw - 338px);width:max-content}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+body[data-vorflug=an] #spiel,body[data-vorflug=an] #haupt{display:block}
+body[data-vorflug=an] #haupt{display:flex}
+body[data-vorflug=an] #laden{opacity:.984}
+body[data-vorflug=an] .rund{backdrop-filter:none}
+#bonus{will-change:transform,opacity}
+body[data-phase=flug] .rund,body[data-phase=flug] #fps,#tafel{backdrop-filter:none;background:rgba(6,29,25,.826)}
+#ziel,#sitzmarker,#bonus{contain:layout style}
+
+</style>
+</head>
+<body data-phase="laden">
+<svg class="zeichen" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="ara" viewBox="0 0 64 66">
+  <path d="M12 56Q24 48 26 36Q10 30 10 19Q20 18 29 24Q22 12 23 4Q32 8 38 22Q43 17 51 20Q57 21 55 27L51 25Q48 32 41 33Q34 46 12 56Z"/>
+  <path d="M12 56L5 63L26 48M26 36Q34 34 38 22M29 24L33 27M11 20Q21 27 33 31M26 8Q28 19 36 25M49 22L49 23"/>
+ </symbol>
+ <symbol id="feder" viewBox="0 0 24 24"><path d="m3 21 13-13M7 17v-6l7-7a4.25 4.25 0 1 1 6 6l-7 7h-6ZM13 11h5"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+ <symbol id="pfeil" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+ <symbol id="start" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor"/></symbol>
+ <symbol id="ton" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+ <symbol id="still" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m-6 0 6-6"/></symbol>
+ <symbol id="voll" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/></symbol>
+ <symbol id="opt" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></symbol>
+ <symbol id="ast" viewBox="0 0 24 24"><path d="M3 20Q11 16 21 8m-7 5q2-9 7-10 0 7-7 10Zm-5 4Q3 14 4 6q6 3 5 11Z"/></symbol>
+ <symbol id="kreuz" viewBox="0 0 24 24"><path d="m5 5 14 14m-14 0L19 5"/></symbol>
+ <symbol id="navi" viewBox="0 0 24 24"><path d="M2 12 22 2 12 22l-1-9Z"/></symbol>
+ <symbol id="berg" viewBox="0 0 24 24"><path d="M2 19 9 6l4 7 3-5 6 11ZM7 10l2 1 1-2"/></symbol>
+ <symbol id="kreis" viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 0 2-6L3 10m0-6v6h6"/></symbol>
+ <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+ <symbol id="controller" viewBox="0 0 24 24"><path d="M5 6Q12 8 19 6l3 11q0 3-3 1l-4-4H9l-4 4q-3 2-3-1Zm1 5h4M8 9v4m7-2v.1M18 10v.1"/></symbol>
+</svg>
+<canvas id="welt" aria-label="Río Verde, Peruvian rainforest"></canvas>
+<div id="schleier"></div><div id="schwarz"></div>
+<div id="laden">
+ <div class="sonne"><svg viewBox="0 0 64 66"><use href="#ara"/></svg></div>
+ <div class="kicker">Madre de Dios &nbsp; / &nbsp; Peru</div>
+ <h1>Río Verde</h1>
+ <div class="meter"><i id="bar"></i></div>
+ <div class="row"><span id="status">Starting WebGPU</span><strong id="anteil">0 %</strong></div>
+ <button id="nochmal" class="primaer" hidden>Try again</button>
+</div>
+<header id="haupt">
+ <div class="marke"><svg viewBox="0 0 64 66"><use href="#ara"/></svg><div>Río Verde <span>Flight of the Macaw</span></div></div>
+ <div class="toprechts">
+  <div id="fps" hidden></div>
+  <button class="rund" id="sound" title="Toggle sound (M)" aria-label="Sound"><svg><use href="#ton"/></svg></button>
+  <button class="rund" id="full" title="Fullscreen" aria-label="Fullscreen"><svg><use href="#voll"/></svg></button>
+  <button class="rund" id="optionen" title="Settings and controls" aria-label="Settings and controls"><svg><use href="#opt"/></svg></button>
+  <button class="rund" id="pausieren" title="Pause (Esc)" aria-label="Pause"><svg><use href="#pause"/></svg></button>
+ </div>
+</header>
+<section id="menu">
+ <div class="kicker"><i></i> Madre de Dios &nbsp; / &nbsp; Peru</div>
+ <h1>Río Verde</h1>
+ <div class="titel">Flight of the Macaw</div>
+ <p>Follow the river above the canopy. Collect 34 golden feathers and land on three branches.</p>
+ <div class="aktionen">
+   <button id="rennen" class="primaer"><svg><use href="#feder"/></svg>River race<svg><use href="#pfeil"/></svg></button>
+   <button id="frei"><svg><use href="#navi"/></svg>Free flight</button>
+ </div>
+ <button id="schule" class="schule"><svg><use href="#start"/></svg>Learn the route with flight assist</button>
+ <div id="bester"></div>
+</section>
+<footer id="fuss"><button id="steuerung"><svg><use href="#controller"/></svg>Controls</button><button id="wissen"><svg><use href="#info"/></svg>About the macaw</button><div class="art"><i></i><div><em>Ara macao</em><span>Scarlet macaw</span></div></div></footer>
+<section id="spiel">
+ <div class="kapitel"><div class="kicker" id="etappe">River race</div><div id="ort">River gold</div><div id="spur"></div><div id="linie" hidden><span></span><i></i></div></div>
+ <div id="tafel"><span id="uhr">0:00,0</span><span class="gold"><svg><use href="#feder"/></svg><span id="federn">0 / 8</span></span><span id="punkte">0 pts</span></div>
+ <div id="ziel" hidden><div id="zielicon"><svg><use href="#feder"/></svg></div><b></b></div>
+ <div id="sitzmarker" hidden><svg><use href="#ast"/></svg></div>
+ <div id="bonus" hidden>+ 100</div>
+ <div id="warnung" hidden><span></span><i hidden><b></b></i></div>
+ <button id="blickhilfe" hidden title="Align camera with heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 21 12 16 3 21Z" stroke-linejoin="round" fill="currentColor"/></svg><span>Heading</span><kbd>Q</kbd></button>
+ <div id="lenker" hidden><i></i></div>
+ <div id="nachricht" hidden></div>
+ <div id="fortschritt" hidden><div class="kicker">Perched</div><h2></h2><p></p></div>
+ <div id="anzeige">
+  <div class="messer"><svg><use href="#navi"/></svg><strong id="tempo">0</strong><span>km/h</span><i></i><svg><use href="#berg"/></svg><strong id="hoehe">0</strong><span>m</span></div>
+  <div id="flugart"></div>
+ </div>
+ <button id="aktion" hidden><kbd>Space</kbd><span>Take off</span></button>
+ <div id="hilfe"><div id="mausInfo">Left drag · Steer &nbsp; Right drag · Look</div><div><kbd>A</kbd><kbd>D</kbd> Turn &nbsp; <kbd>W</kbd><kbd>S</kbd> Altitude</div><div><kbd>F</kbd> <span id="fhinweis">Flight assist</span> &nbsp; <kbd>C</kbd> Camera</div><div><kbd>Shift</kbd> Boost &nbsp; <kbd>B</kbd> Brake</div><div id="tiefInfo" hidden><kbd>G</kbd> Low flight</div></div>
+ <div id="finger"><button id="stick" aria-label="Joystick"><i></i></button><button id="kraft">Boost</button><button id="bremse">Brake</button></div>
+</section>
+<section id="modal" hidden>
+ <div id="pausemenue" class="blatt" hidden>
+   <div class="kicker">Río Verde</div><h2>Flight paused</h2>
+   <button class="primaer" id="weiter"><svg><use href="#start"/></svg>Resume flight</button>
+   <button id="reset"><svg><use href="#kreis"/></svg>Return to the last safe spot</button>
+   <button id="setup"><svg><use href="#opt"/></svg>Controls and settings</button>
+   <button id="neustart">Restart</button>
+   <button class="dezent" id="heim">Main menu</button>
+ </div>
+ <div id="ende" class="blatt" hidden>
+  <svg class="sieg"><use href="#ara"/></svg><div class="kicker">34 feathers &nbsp; / &nbsp; 3 branch landings</div>
+  <h2>Welcome back</h2><p id="res"></p>
+  <div class="resultat" id="werte"></div>
+  <button id="wieder" class="primaer"><svg><use href="#kreis"/></svg>Race again</button>
+  <button id="weiterfrei"><svg><use href="#navi"/></svg>Continue in free flight</button>
+  <button id="zurueck" class="dezent">Main menu</button>
+ </div>
+</section>
+<div id="seite" hidden>
+ <section class="blatt" role="dialog" aria-modal="true" aria-labelledby="ueberschrift">
+  <button id="schliessen" class="rund" title="Close" aria-label="Close"><svg><use href="#kreuz"/></svg></button>
+  <div class="kicker">Río Verde</div><h2 id="ueberschrift">Flight options</h2>
+  <div id="inhalt">
+   <h3>Controls</h3>
+   <dl>
+    <dt><kbd>A</kbd><kbd>D</kbd> &nbsp; ← →</dt><dd>Bank left or right</dd>
+    <dt><kbd>W</kbd><kbd>S</kbd> &nbsp; ↑ ↓</dt><dd>Climb or dive</dd>
+    <dt><kbd>Shift</kbd> <kbd>B</kbd></dt><dd>Boost or brake and tuck your wings</dd>
+    <dt><kbd>Space</kbd></dt><dd>Take off, land or go around</dd>
+    <dt><kbd>R</kbd> &nbsp; <kbd>C</kbd></dt><dd>Call or switch camera</dd>
+    <dt><kbd>F</kbd></dt><dd>Flight assist or river perches in free flight</dd>
+    <dt><kbd>G</kbd></dt><dd>Toggle low flight in free flight</dd>
+    <dt><kbd>Q</kbd></dt><dd>Reset view and distance</dd>
+    <dt><kbd>H</kbd> &nbsp; <kbd>F3</kbd></dt><dd>Toggle HUD or frame rate</dd>
+    <dt><kbd>⌫</kbd> &nbsp; <kbd>V</kbd></dt><dd>Return to safety or toggle fullscreen</dd>
+    <dt><kbd>M</kbd> &nbsp; <kbd>Esc</kbd></dt><dd>Sound or pause</dd>
+   </dl>
+   <label>Keyboard <select id="anlauf"><option value="0.84">Very gentle</option><option value="0.52" selected>Gentle</option><option value="0.26">Responsive</option></select></label>
+   <p class="klein">Tap for small adjustments. Hold for tight turns and steep climbs or dives. Release to level out.</p>
+   <p class="klein">Drag with the left mouse button to steer. Release or return to center to fly straight. Hold the right button to look around. The small arrow shows your heading. Scroll to zoom. While perched, drag with either button to orbit the macaw.</p>
+   <p class="klein">Use the left stick to steer and the right stick to look around. Press the right stick to center the camera. Press A to take off or land. In free flight, use the left shoulder button to toggle low flight.</p>
+   <h3>Flight aids</h3>
+   <label><span id="kursname">Race assist</span> <input type="checkbox" id="kurs"></label>
+   <p class="klein" id="kurstext">The macaw follows the feathers and lands at the end of each leg. Only unassisted races qualify for a best time.</p>
+   <p class="klein">Approach a clear branch or dry ground and press Space to land. Press again to cancel. In free flight, press F to reveal eight special perches along the river.</p>
+   <label>Avoid branches and leaves <input type="checkbox" id="schutz" checked></label>
+   <label>Invert pitch <input type="checkbox" id="invert"></label>
+   <label>Keep the horizon level <input type="checkbox" id="stabil" checked></label>
+   <label>Look forward on release <input type="checkbox" id="zentral" checked></label>
+   <label>Mouse sensitivity <input id="sens" type="range" min=".5" max="1.85" step=".05" value="1"></label>
+   <p class="klein">The macaw tucks its wings when it brushes leaves. Hold B to tuck them closer and aim for a gap. In open air, hold Shift to regain lift faster. Dense branches slow you down. Hitting a trunk or branch head-on causes a crash.</p> 
+   <p class="klein">After a crash in free flight, you resume just before the obstacle if the path was clear. Press Backspace to return to your last landing spot.</p>
+   <label id="flusstaste" hidden>Low flight over the river <input type="checkbox" id="tief"></label>
+   <p class="klein">In free flight, press G to track your longest run within 2.5 m of the water. Short trips over the bank add no distance. A run ends after about 0.8 seconds away from the river.</p>
+   <h3>Graphics and sound</h3>
+   <label>Graphics quality <select id="qualitaet"><option value="auto">Automatic</option><option value="hoch">High</option><option value="mittel">Balanced</option><option value="schnell">Fast</option></select></label>
+   <label>Show frame rate <input type="checkbox" id="zeigeFps"></label>
+   <label>Volume <input id="laut" type="range" min="0" max="1" step=".01" value=".72"></label>
+   <p class="klein" id="system"></p>
+  </div>
+  <div id="wissenstext" hidden>
+   <p class="latein">Ara macao</p>
+   <p>The scarlet macaw flies with steady, rhythmic wingbeats. From behind, look for yellow wing coverts, blue flight feathers and a long red tail.</p>
+   <p>Your macaw cruises at around 40 km/h, based on GPS observations in Tambopata. It slows on climbs and can glide to gain speed on descents.</p>
+   <p>Before landing, the macaw raises its body, spreads its tail and reaches forward with its feet. Two toes grip forward and two backward. The game approximates braking and wingbeat speed.</p>
+   <h3>The landscape</h3>
+   <p>Fly through an imagined stretch of Peruvian rainforest. The mountains use real elevation data. The landscape repeats every 768 meters in both directions.</p>
+   <p class="klein">Flight speed based on D. Brightsmith, Tambopata. Andes elevation tiles S13W072 and S14W072. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Game audio by OpenAI Sound. 3D math by Three.js.</p>
+  </div>
+  <button id="fertig" class="primaer">Undo</button>
+ </section>
+</div>
+<script>/*RIO_APP*/</script>
+</body></html>
+
