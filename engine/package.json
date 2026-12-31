@@ -18,8 +18,8 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "sharp": "^0.34.0",
     "gltf-validator": "2.0.0-dev.3.10",
-    "playwright-core": "1.56.1"
+    "playwright-core": "1.56.1",
+    "sharp": "0.35.6"
   }
 }

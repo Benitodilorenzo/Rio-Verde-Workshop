@@ -1,5 +1,9 @@
 Río Verde Workshop
 
+Live tech demo
+Play Flight of the Macaw in your browser at https://rio-verde-ara.equallyric132.chatgpt.site/
+The online demo uses its own forest. Open Game inside the workshop to fly through your edited collection.
+
 Getting started
 Extract the entire ZIP and open Workshop.html in Chrome or Edge with WebGPU enabled. Keep the Data and Modules folders alongside Workshop.html. The portable workshop runs locally without a server or Node.js.
 
