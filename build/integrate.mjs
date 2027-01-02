@@ -1,5 +1,6 @@
 // Connects the world of the delivered game with a current plant catalog.
 import {readFileSync} from 'node:fs'
+import {integrateCanopy} from './canopy.mjs'
 export function verbinden(src) {
  function set(a,b){
    const parts=src.split(a)
@@ -15,7 +16,12 @@ export function verbinden(src) {
    return shader.slice(i,j)
  }
  set('@location(8) @interpolate(flat) detail:f32',teil('@location(8) @interpolate(flat) detail:f32','\n}'))
- set('o.kind=u32(round(v.n.w*127.));',teil('o.kind=u32(round(v.n.w*127.));','\n o.moos='))
+ set('o.kind=u32(round(v.n.w*127.));\n o.moos=mix(v.extra.b,v.extra.a,k)*2.-1.;',
+     teil('o.kind=u32(round(v.n.w*127.));','\n return o;'))
+ vor('fn base(v:V,k:f32)->Out{',teil('fn surfaceKind(p:u32)','// End precise bark'))
+ set('let p=vec4u(v0.w,v1.w,v2.w,punkte[v0.w+3]>>24u);','let p=vec4u(v0.w,v1.w,v2.w,surfaceKind(v0.w));')
+ set('p.moos=dot(vec3f(unpack4x8unorm(punkte[a+14]).b,unpack4x8unorm(punkte[b+14]).b,unpack4x8unorm(punkte[c+14]).b),bary)*2.-1.;',
+     'p.moos=dot(vec3f(surfacePatina(a),surfacePatina(b),surfacePatina(c)),bary);')
  set('}else if(o.kind==0u){',teil('}else if(o.kind==0u||','\n'))
  set('let params=g*w.z+h*w.x+q*w.y;', 'var params=g*w.z+h*w.x+q*w.y;')
  set('let coarse=vec3f(G,0)','var coarse=vec3f(G,0)')
@@ -39,8 +45,8 @@ export function verbinden(src) {
    return []
  }`)
  set('navigator.getGamepads?.().find(', 'rioPads().find(')
- // The game rule in base/game.js determines the distance frame weight.
- // The separate wind correction of the palms remains in wind/index.mjs.
+ // integrateCanopy below applies the editor's metre bands to all trees.
+ // Only ground plants retain the original scene distance calculation.
  // The proven two-stage Intel path remains unaffected.
  set('BR = Y(Or.byteLength, w.VERTEX)', 'BR = Y(Or.byteLength, w.VERTEX | w.STORAGE)')
 
@@ -69,5 +75,6 @@ export function verbinden(src) {
        return Re.copyTextureToTexture(`)
  set('let Ji = _r();','let Ji = _r(true);')
  vor('Ai.ohneBoden || (pt.setPipeline(Mr)', 'rioEinsatz=false;')
+ integrateCanopy(set,teil)
  return src
 }

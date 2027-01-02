@@ -67,7 +67,7 @@ export async function einzelmodell(canvas,modell,optionen={}){
    moos:plan.bewuchs.moos??0,fern:sichtweiten(plan).f,w:blatt.width}
  const x={x:0,y,z:0,h:a.h,r:a.rad,k:0,size:1,c:1,s:0,farbe:1,erde:pegel==null?0:-999}
  a.group=[x]
- const solo={fest:null,wasser:pegel!==null,tauchend:plan.blaetter.form==='wasserband'}
+ const solo={controls:optionen.controls??modell.controls??{},fest:null,wasser:pegel!==null,tauchend:plan.blaetter.form==='wasserband'}
  const g=await renderer(canvas,{
    solo,arten:[a],wald:a.group,sonne:optionen.sonne??[.556,.682,-.474],
    status:optionen.status,fehler:optionen.fehler,kompression:optionen.kompression,

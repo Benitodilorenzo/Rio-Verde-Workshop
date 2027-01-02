@@ -20,13 +20,14 @@ const log=(...t)=>console.log(new Date().toLocaleTimeString(),...t)
  assert.equal(await p.locator('html').getAttribute('lang'),'en')
  assert.equal(await f.locator('html').getAttribute('lang'),'en')
  assert.equal(await f.locator('#vorlage option:not([disabled])').count(),62)
+ await f.locator('#blueprint summary').click()
  await f.locator('#kopieren').click()
  const blueprint=JSON.parse(await f.locator('#planfeld').inputValue())
  assert(blueprint.roots && blueprint.trunk && blueprint.leaves)
- await f.locator('aside').evaluate(node=>node.scrollTop=0)
+ await f.locator('#inspector').evaluate(node=>node.scrollTop=0)
  log('English blueprint',Object.keys(blueprint))
  async function wait(){await p.waitForFunction(()=>!locked,null,{timeout:115000});let msg=await p.locator('#status').textContent();log('UI',msg)}
- if(mode==='project'||mode==='preview'){
+ if(['project','preview','collection'].includes(mode)){
    if(mode==='project'){
      await f.locator('#geschwister').click()
      await p.waitForFunction(()=>selected.nummer===1&&!building,null,{timeout:155000})
@@ -38,6 +39,9 @@ const log=(...t)=>console.log(new Date().toLocaleTimeString(),...t)
    await wait()
    log('Collection',await p.evaluate(()=>[...changed].map(([id,y])=>[id,y.meta.count,y.meta.w,y.meta.texel,y.wind?.length,y.data.mesh.length])))
    if(!await p.evaluate(()=>changed.size))throw Error('No model assigned')
+   assert.equal(await p.evaluate(()=>changed.get('kapok').meta.canopy.mode),'hybrid')
+   assert(await p.evaluate(()=>changed.get('kapok').meta.canopy.soft&&changed.get('kapok').meta.canopy.schedule.from.keys.length>0))
+   if(mode==='collection')return
    if(mode==='project'){
      await p.locator('#open').click()
      const dl=p.waitForEvent('download',{timeout:25000})
@@ -48,12 +52,13 @@ const log=(...t)=>console.log(new Date().toLocaleTimeString(),...t)
      assert.equal(await p.evaluate(()=>changed.size),0)
      await p.locator('#file').setInputFiles('Test/Collection.json')
      await p.waitForFunction(()=>!locked&&changed.size===1)
-     assert.equal(await p.evaluate(()=>changed.get('kapok').meta.count),91905)
+     assert.equal(await p.evaluate(()=>changed.get('kapok').meta.canopy.mode),'hybrid')
      log('Collection reloaded')
    }
  }
  if(mode==='project'||mode==='zip'){
    for(const a of ['zipBoth','zipPlay','zipLab']){
+    await p.locator('#export').click()
     const get=p.waitForEvent('download',{timeout:125000})
     await p.locator('#'+a).click()
     const dl=await get

@@ -2,6 +2,7 @@
 // existing astrohre and leaf grid. No additional triangles.
 import {suchbaum} from './distance.mjs'
 import {ansatz} from './branch-surfaces.mjs'
+import {fairTwig} from './twig-curve.mjs'
 import {stielsetzen} from './phyllotaxis.mjs'
 import {Vector3,Box3,Triangle,Quaternion} from 'three'
 const {abs,min,max,hypot,floor,sqrt}=Math
@@ -675,6 +676,50 @@ function ruecken(Z,q,E,linie,radius,l,haut){
  }
 }
 
+// Rotate along the seated curve. Simply translating the original rings
+// would leave the cross section almost edge-on after a strong correction.
+function seatTwig(Z,q,l,line){
+ const rows=q.st[l][0],last=rows.length-1
+ const ring=j=>q.b+j*q.br
+ const original=j=>pkt(Z.z,ring(j))
+ fairTwig(line,19+3*l)
+ for(let i=0;i<rows.length;i++){
+  const j=rows[i],center=original(j)
+  const from=new Vector3(...minus(original(min(q.e.length-1,j+1)),original(max(0,j-1)))).normalize()
+  const to=new Vector3(...minus(line[min(last,i+1)],line[max(0,i-1)])).normalize()
+  const align=new Quaternion().setFromUnitVectors(from,to)
+  for(let k=0;k<q.br;k++){
+   const index=ring(j)+k
+   const r=new Vector3(...minus(pkt(Z.p,index),center)).applyQuaternion(align)
+   setz(Z.formen[l],index,plus(line[i],r.toArray()))
+   setz(Z.fuesse[l],index,line[i])
+  }
+ }
+}
+
+// Free blueprints have no rigid support mapping. They still drop growth
+// rings during reduction, so their retained rows require the same check.
+export function freeTwigs(B){
+ const Z=B.zweig
+ if(!Z.teile.some(q=>q.knoten))return
+ Z.formen=fuenf().map(()=>Float64Array.from(Z.p))
+ Z.fuesse=fuenf().map(()=>Float64Array.from(Z.z))
+ const owner=new Map()
+ for(const q of Z.teile)if(q.knoten)for(const k of q.knoten)owner.set(k,q)
+ for(const l of fuenf()){
+  const lines=new Map()
+  function seat(q){
+   if(lines.has(q))return lines.get(q)
+   const line=q.st[l][0].map(j=>pkt(Z.z,q.b+j*q.br))
+   const parent=owner.get(B.N[q.knoten[0]].e)
+   if(parent?.st[l])line[0]=naechsterPunkt(line[0],seat(parent))
+   seatTwig(Z,q,l,line)
+   lines.set(q,line)
+   return line
+  }
+  for(const q of Z.teile)if(q.knoten&&q.st[l])seat(q)
+ }
+}
 function geruest(B,l,H,anker,haut,sitz){
  const Z=B.zweig,P=Z.formen[l],A=Z.fuesse[l]
  const gemacht=new Map()
@@ -724,7 +769,8 @@ function geruest(B,l,H,anker,haut,sitz){
    })
    E.forEach((v,j)=>{if(v!==unveraendert[j])alt[j]=z(v)})
   }
-  for(let t=0;t<E.length;t++){
+  if(q.knoten)seatTwig(Z,q,l,linie)
+  else for(let t=0;t<E.length;t++){
    const j=E[t],b=linie[t],a=alt[t]
    for(let k=0;k<q.br;k++){
     const i=q.b+j*q.br+k

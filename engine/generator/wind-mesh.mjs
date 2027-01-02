@@ -80,12 +80,18 @@ export function windbindung(rig,masse,mesh){
  // The anchor is therefore once in the highest
  // Determine resolution and pass over the preserved corners.
  const anker=new Map()
- if(!alle.some(t=>t.art===4)){
+ const hasFronds=alle.some(t=>t.art===4)
+ // A botanical shoot has several disconnected mesh components but one
+ // branch insertion. Its blades must not bind to a different nearby limb.
+ const shootTag=i=>hasFronds||kind(i)!==2?0:mesh[60*i+19]
+ const shootId=i=>mesh[60*i+58]+256*mesh[60*i+59]
+ let nextShoots=new Map()
+ if(!hasFronds){
    const basis=new Map(),ecken=new Map()
    const [length,start]=masse.levels[0]
    for(let q=start;q<start+length;q++){
      const i=idx[q]
-     if(kind(i)<2)continue
+     if(kind(i)<2||shootTag(i)>=124)continue
      const f=find(i),b=15*i,h=key(raw[b],raw[b+1],raw[b+2]),w=mesh[i*60+56]
      if(!basis.has(f))basis.set(f,{best:Infinity,ids:new Set()})
      const a=basis.get(f)
@@ -100,7 +106,7 @@ export function windbindung(rig,masse,mesh){
      const m=a.ids.size
      anker.set(f,gewicht(x/m,y/m,z/m,alle))
    }
-   for(let i=0;i<n;i++)if(kind(i)>=2&&!anker.has(find(i))){
+   for(let i=0;i<n;i++)if(kind(i)>=2&&shootTag(i)<124&&!anker.has(find(i))){
      const k=ecken.get(key(raw[i*15],raw[i*15+1],raw[i*15+2]))
      if(k>=0)anker.set(find(i),anker.get(k))
    }
@@ -112,9 +118,22 @@ export function windbindung(rig,masse,mesh){
   let lo=n,hi=0
   for(let i=first;i<first+count;i++){lo=min(lo,idx[i]);hi=max(hi,idx[i])}
   const aktuell=new Map(),parts=new Map()
+  const shoots=new Map()
+  if(!hasFronds)for(let i=lo;i<=hi;i++)if(shootTag(i)===124&&find(i)===i){
+   // The near tube begins with a three-vertex ring, distant shoots with
+   // the two ends of the same diameter. Bind at their common midpoint.
+   const count=l===0?3:2
+   let x=0,y=0,z=0
+   for(let v=0;v<count;v++){
+    const b=15*(i+v)
+    x+=raw[b];y+=raw[b+1];z+=raw[b+2]
+   }
+   shoots.set(shootId(i),gewicht(x/count,y/count,z/count,alle))
+  }
+  const tagged=i=>shootTag(i)>=124&&shootTag(i)<=126&&shoots.has(shootId(i))
   // A leaf remains connected to its stalk, even if it is
   // The tip may only glide on the same axis.
-  for(let i=lo;i<=hi;i++)if(kind(i)){
+  for(let i=lo;i<=hi;i++)if(kind(i)&&!tagged(i)){
     const k=find(i),b=i*15
     let a=parts.get(k)
     if(!a){a={i,y:raw[b+1],best:Infinity,n:0,x:0,z:0,sy:0,oben:b,unten:b};parts.set(k,a)}
@@ -124,8 +143,46 @@ export function windbindung(rig,masse,mesh){
     if(wert<a.best){a.n=a.x=a.sy=a.z=0;a.best=wert}
     if(wert===a.best){a.n++;a.x+=raw[b];a.sy+=raw[b+1];a.z+=raw[b+2]}
   }
+  // The atlas UVs of separate palm leaflets no longer encode distance
+  // along a whole frond. Their organ byte selects the parent frond and the
+  // unused patina channel stores the longitudinal attachment on its rib.
+  // Derive the petiole boundary once from the first row of each rib.
+  const fronds=new Map()
+  if(hasFronds&&rig.staemme)for(let i=lo;i<=hi;i++)if(kind(i)===2){
+    const tag=mesh[60*i+19]
+    if(!tag||tag>=127||mesh[60*i+58]!==0)continue
+    const row=fronds.get(tag)??{x:0,y:0,z:0,n:0}
+    row.x+=raw[15*i];row.y+=raw[15*i+1];row.z+=raw[15*i+2];row.n++
+    fronds.set(tag,row)
+  }
+  for(const [tag,row] of fronds){
+    row.lin=linien.get(rig.staemme+tag)
+    if(!row.lin)continue
+    finde(row.x/row.n,row.y/row.n,row.z/row.n,row.lin)
+    row.start=row.lin.indexOf(hit)+mix
+  }
   for(const a of parts.values()){
     const b=a.i*15
+    // A short petiole can be closer to the shaft or another frond than
+    // to its own rib. Use the same ordinal as the foliage. Neutral (128)
+    // is the untagged value on older palm meshes. Root patina is separate.
+    if(hasFronds&&kind(a.i)===1&&mesh[a.i*60+19]===0){
+      const id=mesh[a.i*60+58]
+      if(id>0&&id<=125&&mesh[a.i*60+59]===id){
+        const line=linien.get(rig.staemme+id)
+        if(line?.[0].art===4){
+          a.lin=line;a.frondId=id
+          a.petiole=fronds.get(id)
+          continue
+        }
+      }
+    }
+    const tag=hasFronds&&kind(a.i)===2?mesh[60*a.i+19]:0
+    const rib=tag&&fronds.get(tag)
+    if(rib?.lin){
+      a.lin=rib.lin;a.rib=rib
+      continue
+    }
     if(anker.has(a.i)){
       a.code=anker.get(a.i)
     }else if(kind(a.i)===1){
@@ -162,7 +219,7 @@ export function windbindung(rig,masse,mesh){
       // Only feathered Wedels follow the whole leaf length of an axis.
       // A single leaf tuft rotates closed around its stem.
       if(hit&&hit.art!==4)a.code=gewicht(a.x/a.n,a.sy/a.n,a.z/a.n,a.lin)
-      else if(hit&&a.lin&&raw[b+5]>.25&&raw[b+6]<.5){
+      else if(hit&&a.lin&&(tag===127||!tag&&raw[b+5]>.25&&raw[b+6]<.5)){
         // Fruit stands occupy the fourth atlas field and hang on the shaft.
         a.code=gewicht(a.x/a.n,a.sy/a.n,a.z/a.n,holz)
       }else if(hit&&a.lin&&rig.faecher){
@@ -179,15 +236,30 @@ export function windbindung(rig,masse,mesh){
       }
     }
   }
-  for(let i=lo;i<=hi;i++)if(kind(i)>=2){
+  for(let i=lo;i<=hi;i++)if(kind(i)>=2&&!tagged(i)){
     const a=parts.get(find(i))
     if(a.start===undefined)continue
     a.v0=min(a.v0,raw[15*i+6]);a.v1=max(a.v1,raw[15*i+6])
   }
   for(let i=lo;i<=hi;i++){
+    if(tagged(i)){
+     const id=shootId(i)
+     skin[2*i]=shoots.get(id)
+     skin[2*i+1]=nextShoots.get(id)??skin[2*i]
+     continue
+    }
     const b=i*15,x=raw[b],y=raw[b+1],z=raw[b+2],m=kind(i)
     const teil=m?parts.get(find(i)):null,lin=m?teil.lin??alle:holz
-    function binde(x,y,z,v){
+    function binde(x,y,z,v,target=false){
+     if(teil?.rib||teil?.petiole){
+       const start=(teil.rib??teil.petiole).start
+       // Petiole UV v reaches 1 exactly at the first row of the leaf.
+       // Beyond it, use the same normalized rib distance as the leaf.
+       const coord=teil.petiole?round(max(0,v-1)*255)/255:mesh[i*60+(target?59:58)]/255
+       const t=teil.petiole&&v<1?v*start:rig.faecher?start:start+coord*(lin.length-start)
+       const k=min(lin.length-1,Math.floor(t)),e=lin[k]
+       return (e.a|(e.j<<12)|(round((t-k)*255)<<24))>>>0
+     }
      if(y<=max(.03,schutz))return 0
      if(teil?.start!==undefined&&teil.v1-teil.v0>.01){
        const f=min(1,max(0,(v-teil.v0)/(teil.v1-teil.v0)))
@@ -205,6 +277,9 @@ export function windbindung(rig,masse,mesh){
     const k=key(x,y,z)
     prev[i]=aktuell.get(k)??-1;aktuell.set(k,i)
     skin[2*i]=code
+    // A fitted cluster carries the identity of the source shoot. Its
+    // actual joint is the wind destination of all blades during the fade.
+    if(shootTag(i)===123)shoots.set(shootId(i),code)
     let ziel=code
     if(tiefer){
       const X=x+raw[b+7],Y=y+raw[b+8],Z=z+raw[b+9]
@@ -212,6 +287,7 @@ export function windbindung(rig,masse,mesh){
       const suche=k=>{
        for(let a=tiefer.get(k)??-1;a>=0;a=prev[a]){
         if(kind(a)!==m)continue
+        if(teil?.frondId&&mesh[a*60+58]!==teil.frondId)continue
         const t=a*15,d=abs(raw[t]-X)+abs(raw[t+1]-Y)+abs(raw[t+2]-Z)
         if(d>.00026)continue
         const q=d+.0001*(abs(raw[t+5]-raw[b+12])+abs(raw[t+6]-raw[b+13]))+(skin[a*2]===code?0:1e-8)
@@ -219,17 +295,17 @@ export function windbindung(rig,masse,mesh){
        }
       }
       suche(key(X,Y,Z))
-      if(kosten===Infinity&&m>=2)for(const u of [-.00034,0,.00034])for(const v of [-.00034,0,.00034])for(const w of [-.00034,0,.00034])suche(key(X+u,Y+v,Z+w))
+      if(kosten===Infinity&&(m>=2||teil?.frondId))for(const u of [-.00034,0,.00034])for(const v of [-.00034,0,.00034])for(const w of [-.00034,0,.00034])suche(key(X+u,Y+v,Z+w))
       if(kosten===Infinity){
-       const k=m===1?kante(X,Y,Z):-1
+       const k=m===1&&!teil?.frondId?kante(X,Y,Z):-1
        if(k>=0)ziel=k
-       else if(abs(x-X)+abs(y-Y)+abs(z-Z)>.001)ziel=binde(X,Y,Z,raw[b+13])
+       else if(abs(x-X)+abs(y-Y)+abs(z-Z)>.001)ziel=binde(X,Y,Z,raw[b+13],true)
       }
     }
     skin[2*i+1]=ziel
   }
   if(l)kante=kanten(count,first)
-  tiefer=aktuell
+  tiefer=aktuell;nextShoots=shoots
  }
  if(!extra.length)return skin
  const out=new Uint32Array(skin.length+extra.length);out.set(skin);out.set(extra,skin.length);return out

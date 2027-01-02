@@ -32,6 +32,7 @@ struct Species {
 @group(1) @binding(4) var farA:texture_2d<f32>;
 @group(1) @binding(5) var farB:texture_2d<f32>;
 @group(1) @binding(6) var farC:texture_2d<f32>;
+@group(1) @binding(13) var<storage,read> solar:array<u32>;
 const TAU=6.28318530718;
 const PI=3.14159265359;
 fn noise(p:vec2f)->f32{
@@ -135,9 +136,12 @@ fn radiance(col:vec3f,N:vec3f,P:vec3f,blatt:f32,ao:f32,rough:f32)->vec3f{
  return materiallicht(col,N,P,blatt,ao,rough,vec2f(.52,0.));
 }
 fn materiallicht(col:vec3f,N:vec3f,P:vec3f,blatt:f32,ao:f32,rough:f32,blattdaten:vec2f)->vec3f{
+ return litSurface(col,N,P,blatt,ao,rough,blattdaten,P);
+}
+fn litSurface(col:vec3f,N:vec3f,P:vec3f,blatt:f32,ao:f32,rough:f32,blattdaten:vec2f,receiver:vec3f)->vec3f{
  let E=normalize(C.eye.xyz-P);let L=C.sun.xyz;
  let facing=dot(N,L);let f=clamp(blatt,0.,1.);
- let vis=shadow(P,N*sign(facing));
+ let vis=shadow(receiver,N*sign(facing));
  let ambient=mix(vec3f(.081,.095,.052),vec3f(.282,.387,.5),N.y*.49+.5);
  let skyFill=.67+.47*smoothstep(1.,17.,P.y);
  let warm=vec3f(1.12,.933,.638);
@@ -196,22 +200,80 @@ struct Out {
  @location(3) world:vec3f,@location(4) local:vec3f,@location(5) @interpolate(flat) kind:u32,
  @location(6) @interpolate(flat) info:vec4f,@location(7) moos:f32,
  @location(8) @interpolate(flat) detail:f32,
- @location(9) @interpolate(flat) wurzel:u32
+ @location(9) @interpolate(flat) wurzel:u32,
+ @location(10) sunShift:vec3f,
+ @location(11) @interpolate(flat) rvId:u32
 }
 fn base(v:V,k:f32)->Out{
  var o:Out;
- o.local=v.p+v.delta*k;
+ // Positive weights slow the area loss of retiring blades. The spare
+ // negative flag marks the outgoing canopy during the shoot transition.
+ let leafK=k-(max(0.,v.nn.w)+2.6*max(0.,v.nn.w-.8)*k)*k*(1.-k);
+ o.local=v.p+v.delta*leafK;
  o.uv=mix(v.uv,v.st,k);
  o.rgb=mix(v.color.rgb,v.color2.rgb,k);
  o.n=mix(v.n.xyz,v.nn.xyz,k);
  o.kind=u32(round(v.n.w*127.));
  o.wurzel=select(0u,u32(round(v.color.a*255.)),o.kind==1u);
  o.moos=mix(v.extra.b,v.extra.a,k)*2.-1.;
+ // Geometry and wind still use the original stream. All woody surfaces
+ // share the parent branch's triplanar bark, normals and roughness.
+ let shootBark=round(v.color2.a*255.);
+ if(o.kind==2u&&shootBark>=3.){
+   o.kind=0u;
+   o.moos=(shootBark-3.)/126.-1.;
+ }
+ if(o.kind==1u&&o.wurzel==4u){o.kind=0u;}
  return o;
 }
 @vertex fn plant(v:V,i:Inst,@builtin(vertex_index) ix:u32)->Out{return placed(v,i,ix);}
+fn solarDelta(k:u32)->vec3f{
+ let a=unpack4x8snorm(k);
+ return a.xyz*(a.w*(127./32.));
+}
+@vertex fn caster(v:V,i:Inst,@builtin(vertex_index) ix:u32)->Out{
+ var o=placed(v,i,ix);
+ o.pos=C.vp*vec4f(o.world+o.sunShift,1.);
+ return o;
+}
+// The precise far view reads raw vertices instead of calling base().
+fn surfaceKind(p:u32)->u32{
+ let kind=punkte[p+3u]>>24u;
+ if(kind==1u&&(punkte[p+4u]>>24u)==4u){return 0u;}
+ if(kind==2u&&(punkte[p+11u]>>24u)>=3u){return 0u;}
+ return kind;
+}
+fn surfacePatina(p:u32)->f32{
+ let weight=punkte[p+11u]>>24u;
+ if(weight>=3u){return f32(weight-3u)/126.-1.;}
+ return unpack4x8unorm(punkte[p+14u]).b*2.-1.;
+}
+// End precise bark
+fn shootSeed(v:V)->u32{
+ let channel=u32(round(v.color2.a*255.));
+ if(channel==2u){return u32(round(v.color.a*255.));}
+ if(channel!=0u){
+   let bytes=vec2u(round(v.extra.ba*255.));
+   return 1u+bytes.x+256u*bytes.y;
+ }
+ return 0u;
+}
+fn shootFade(t:f32,seed:u32)->f32{
+ if(seed==0u){return t;}
+ let h=((seed-1u)*2654435761u+1013904223u)>>16u;
+ return smoothstep(0.,1.,(t-.64*f32(h)/65535.)/.36);
+}
+// End shoot timing
 fn placed(v:V,i:Inst,ix:u32)->Out{
+ let leaving=einzel&&v.nn.w< -0.5;
+ let arriving=einzel&&i.blend.y<0.;
  var o=base(v,i.blend.x);
+ // Only the shadow coordinates refer to the common shoot. The visible
+ // silhouette, UVs and the displacement by the wind remain untouched.
+ if(einzel&&o.kind==2u&&ix>=solar[0]&&ix<solar[1]){
+   let j=2u+2u*(ix-solar[0]);
+   o.sunShift=rot(mix(solarDelta(solar[j]),solarDelta(solar[j+1u]),i.blend.x),i.cs.xy)*i.loc.w;
+ }
  o.world=i.loc.xyz+rot(o.local,i.cs.xy)*i.loc.w;
  // On the ground 1:1, without offset in the canopy.
  // extend the transition zone so that the strain does not become overturned.
@@ -223,8 +285,18 @@ fn placed(v:V,i:Inst,ix:u32)->Out{
  }
  // Original operation without recorded wind.
  let d=distance(C.eye.xyz,i.loc.xyz)/min(1.,model.profil.x*max(.78,i.loc.w));
- let wind=select(0.,1.,i.cs.w> -900.)*mix(v.extra.r,v.extra.g,i.blend.x)*2.*(1.-smoothstep(18.,select(54.,42.,model.profil.z>0.),d))*select(0.,1.,o.kind==2u||o.kind==3u);
- let a=dot(o.world.xz,vec2f(.44,.77))+C.eye.w*1.59;
+ var flutter=mix(v.extra.r,v.extra.g,i.blend.x)*2.;
+ var phasePoint=o.local;
+ if(o.kind==2u&&u32(round(v.color.a*255.))==126u){
+   // Blades extend behind their insertion to fit a single triangle. Keep
+   // phase constant across the blade and use a signed lever at the petiole.
+   let pixel=vec2f(o.uv.x,1.-o.uv.y)*3072.;
+   let tile=floor(pixel/vec2f(160.,128.));
+   phasePoint=vec3f(tile*.37,dot(v.extra.ba,vec2f(91.,173.)));
+   flutter*=(pixel.x-tile.x*160.-65.)/79.;
+ }
+ let wind=select(0.,1.,i.cs.w> -900.)*flutter*(1.-smoothstep(18.,select(54.,42.,model.profil.z>0.),d))*select(0.,1.,o.kind==2u||o.kind==3u);
+ let a=dot((i.loc.xyz+rot(phasePoint,i.cs.xy)*i.loc.w).xz,vec2f(.44,.77))+C.eye.w*1.59;
  let pulse=sin(a)*.049+sin(a*.42+C.eye.w)*.071;
  if((rig.cfg.x>0.&&C.stil.w>=0.)||(!einzel&&C.stil.w>0.&&rig.cfg.y==0.)){
    let kraft=boeenfront(i.loc.xyz,model.bbox.y*1.9*i.loc.w);
@@ -234,8 +306,7 @@ fn placed(v:V,i:Inst,ix:u32)->Out{
      let b=biegen(ix,v,i,o.n);
      versatz=b.ort*(kraft*voll);dn=b.norm*(kraft*voll);
      if((o.kind==2u||o.kind==3u)&&rig.luft.z>0.){
-       let gewicht=mix(v.extra.r,v.extra.g,i.blend.x)*2.;
-       let z=blattschlag(o.local,o.n,gewicht,i);
+       let z=blattschlag(phasePoint,o.n,flutter,i);
        versatz+=z.ort*(kraft*voll);dn+=z.norm*(kraft*voll);
      }
    }
@@ -254,6 +325,12 @@ fn placed(v:V,i:Inst,ix:u32)->Out{
  }
  o.pos=C.vp*vec4f(o.world,1);
  o.info=vec4f(i.cs.xy,i.blend.y,i.cs.z);
+ if(leaving||arriving){
+   o.rvId=shootSeed(v);
+   let fade=shootFade(select(i.blend.x,-i.blend.y,arriving),o.rvId);
+   o.info.z=select(fade,-max(fade,.00001),arriving);
+   if(leaving){o.wurzel=121u;}
+ }
  o.detail=(model.atlas.z+i.blend.z)*model.atlas.w;
  o.rgb*=i.cs.z;
  return o;
@@ -270,11 +347,7 @@ fn material(o:Out,mip:f32,schon:bool,texel:vec4f,dp1:vec3f,dp2:vec3f,tx:vec2f,ty
  if(o.kind==2u){
    var a=texel;
    if(!schon){a=textureSampleBias(leaf,sam,localUv(o.uv),mip);}
-   // When filtering the Mip, threads lose their cover earlier than
-   // closed leaf surfaces. The lower limit follows the Texel density.
    let fussabdruck=smoothstep(.002,.014,max(length(tx),length(ty)));
-   // In the workshop, young shoots were driven up to a medium distance
-   // In front of the telephoto, align both covers.
    var grenze=.36;
    if(C.stil.x>0.&&C.stil.z==0.&&C.wetter.w==0.&&o.info.w>0.&&model.bbox.y>3.){
      let dist=distance(C.eye.xyz,o.world);
@@ -412,15 +485,25 @@ fn material(o:Out,mip:f32,schon:bool,texel:vec4f,dp1:vec3f,dp2:vec3f,tx:vec2f,ty
  s.ao*=.63+.37*smoothstep(.0,.68,o.local.y);
  return s;
 }
+fn localMask(o:Out)->f32{
+ if(o.rvId==0u){return dither(o.pos.xy);}
+ let q=vec3i(floor(o.local*54.));
+ let seed=i32(o.rvId);
+ let cell=(q.xy+vec2i(13,29)*q.z+vec2i(23,37)*seed)&vec2i(63);
+ return (textureLoad(blau,cell,0).r*255.+.5)/256.;
+}
+// End shoot mask
 @fragment fn treeColor(o:Out,@builtin(front_facing) front:bool)->@location(0) vec4f{
  if(C.sun.w>0.&&o.world.y<0.){discard;}
- if(o.info.z>0.&&dither(o.pos.xy)<o.info.z){discard;}
- if(o.info.z<0.&&dither(o.pos.xy)>=-o.info.z){discard;}
+ if(o.info.z>0.&&localMask(o)<o.info.z){discard;}
+ if(o.info.z<0.&&localMask(o)>=-o.info.z){discard;}
  let s=shade(o,select(-.51,.05,C.stil.y>0.));
  let n=rot(s.n,o.info.xy)*select(1.,-1.,!front&&s.plant>.1);
- return vec4f(materiallicht(s.albedo,n,o.world,s.plant,s.ao,s.rough,s.blattdaten),o.detail);
+ return vec4f(litSurface(s.albedo,n,o.world,s.plant,s.ao,s.rough,s.blattdaten,o.world+o.sunShift),o.detail);
 }
 @fragment fn depthOnly(o:Out){
+ if(o.wurzel==121u&&localMask(o)<o.info.z){discard;}
+ if(o.info.z<0.&&localMask(o)>=-o.info.z){discard;}
  if(o.kind==2u&&textureSampleBias(leaf,sam,localUv(o.uv),-.35).a<.455){discard;}
 }
 fn basis(a:f32,h:f32)->mat3x3f{

@@ -1,8 +1,11 @@
 import {stufen} from '../renderer/front.js'
 import {pixel,ferngewicht} from '../renderer/crown.js'
 import {nahdistanz,amBaum} from '../renderer/detail.js'
+import {canopyDistance,canopyProgress,canopyLevel} from '../botany/lod.mjs'
+import {softRanges} from '../botany/soft.mjs'
 import {beginn,laubGrenzen,waldGrenzen} from '../renderer/silhouette.js'
 const {abs,min,max,cos,sin,hypot,sqrt,tan,log2}=Math
+const gameBands=[[2.6,7.2],[7.2,15],[15,25],[25,38],[42,60.4]]
 const clamp=(v,l=0,h=1)=>max(l,min(v,h))
 const S=(l,h,n)=>{let x=clamp((n-l)/(h-l));return x*x*(3-2*x)}
 
@@ -87,13 +90,23 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
       if(a.bo&&sichtbar){if(x.rand)rahmen++;else imBild++}
     }
     anzahl++;x.sicht=solo||a.unten?1:1-S(limit*.78,limit,d0)
-    const skala=a.fern*max(.78,x.size)
-    let d=sqrt(dx*dx+dz*dz+max(0,abs(dy)-x.h*.45)**2)/skala
+    const ctl=solo?.controls,custom=ctl?.bands??a.canopy?.bands,bands=custom??gameBands
+    let d
+    if(custom){
+      d=canopyDistance(a.nahform,(-dx*x.c-dz*x.s)/x.size,(p.y-x.y)/x.size,(dx*x.s-dz*x.c)/x.size,x.size)
+    }else{
+      const skala=a.fern*max(.78,x.size)
+      d=sqrt(dx*dx+dz*dz+max(0,abs(dy)-x.h*.45)**2)/skala
+      if(nahplus&&d<42)d=(a.istBaum??a.bo)?amBaum(d,p,x,a.nahform):nahdistanz(d,skala)
+    }
     if(d<42)a.windnah=true
-    if(nahplus&&d<42)d=(a.istBaum??a.bo)?amBaum(d,p,x,a.nahform):nahdistanz(d,skala)
-    let l=d<7.2?0:d<15?1:d<25?2:d<38?3:4
-    let beta=S(42,60.4,d)
-    if(beta>0&&a.krone&&rule>0&&d0<limit*.78){
+    const progress=custom?(a,b)=>canopyProgress(a,b,d):(a,b)=>S(a,b,d)
+    if(ctl)ctl.distance=d
+    let l=canopyLevel(bands,d)
+    const [farStart,farEnd]=bands[4]
+    const horizon=ctl?317+466*S(25,295,abs(p.y))+rr:limit
+    let beta=progress(farStart,farEnd)
+    if(beta>0&&a.krone&&!custom&&rule>0&&d0<horizon*.78){
       // With a flat view over the crowns, the
       // front foliage layer clearly against the rear.
       // Projection remains stable, even if the camera stops sideways.
@@ -104,10 +117,10 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
       const faktor=1+seite*schraeg
       const px=faktor*pixel(a.krone,x,dx,dy,dz,dot,m,focus,(beta<1?.2*lo:lo)/faktor,tx,ty,schraeg)
       if(px>.2*lo){
-        const dist=beta<1?S(42+7.5*S(.2*lo,.56*lo,px),60.4,d):1
+        const dist=beta<1?S(farStart+min(7.5,(farEnd-farStart)*.95)*S(.2*lo,.56*lo,px),farEnd,d):1
         const blend=min(dist,1-S(lo,hi,px))
         // Fully back to the telephoto before it fades out on the horizon.
-        const neu=ferngewicht(beta,blend,limit,d0)
+        const neu=ferngewicht(beta,blend,horizon,d0)
         if(neu<beta){gehalten++;beta=neu}
       }
     }
@@ -143,8 +156,9 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
       if(einzelWedel){
         // With a single palm the precise contour is better
         // match level 4 as the simplified intermediate model.
-        beta=min(beta,1-S(92,151,breite));wind=1
-      }else if(a.teil){
+        if(!custom)beta=min(beta,1-S(92,151,breite))
+        wind=1
+      }else if(a.teil&&!custom){
         bruecke=anteil;beta=fern
         if(!solo&&d0>limit*.64){
           const rand=S(limit*.64,limit*.77,d0)
@@ -157,7 +171,7 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
       wind=max(1-S(38,50,d),S(.4,5.4,fehler))
     }
     // The contour test represents the full joint pose up to the aperture.
-    if(!solo&&praezision>0){
+    if(!solo&&!custom&&praezision>0){
       // Draw the same pose directly with the rasterizer. The forest
       // does not need a second geometry buffer per tree shape.
       const neu=ferngewicht(beta,1-praezision,limit,d0)
@@ -168,7 +182,8 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
     if(solo){
       solo.wedelanteil=0;solo.kronenanteil=0
       if(solo.fest!=null){beta=solo.fest===5?1:0;l=min(4,solo.fest)}
-      solo.wedel=bruecke>0&&beta<1
+      if(ctl?.split){beta=0;bruecke=0}
+     solo.wedel=bruecke>0&&beta<1
       solo.windvoll=wind
       solo.stufe=beta===1?5:l
       solo.fernanteil=beta
@@ -182,7 +197,7 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
        kernTri+=(beta<1&&bruecke<1?a.levels[l][0]/3:0)+(bruecke>0&&beta<1?a.teil[0]/3:0)+(beta>0?ecken/3:0)}
     }
     if(beta<1){
-     let g=l===4?0:S([2.6,7.2,15,25][l],[7.2,15,25,38][l],d)
+     let g=l===4?0:progress(bands[l][0],bands[l][1])
      if(solo){if(solo.fest!=null)g=solo.mix??0;solo.gleiten=g}
      if(aktiv&&wind>.00001)a.windnah=true
      if(bruecke>0){
@@ -212,6 +227,49 @@ export function createPopulation({arten,solo,flug,imNahfeld,kapazitaet,einzelWin
     g.start=n;pop.set(g.data.subarray(0,g.anz*12),n*12);n+=g.anz;batches.push(g)
     total+=g.anz*(g.l===5?ecken/3:(g.teil?a.teil:a.levels[g.l])[0]/3)
    }
+  }
+
+  if(!mode&&solo?.controls?.split&&solo.fernanteil===0){
+    const c=solo.controls,base=batches[0],a=base.a
+    if(n!==1||base.l>4)throw Error('Split view requires a single 3D tree')
+    pop.set(pop.subarray(0,12),12)
+    total=0;levels.fill(0);batches.length=0
+    for(const [i,choice] of [c.trunk,c.leaves].entries()){
+      const pin=choice!=null&&c.follow?.[i]&&base.l>=choice?null:choice
+      const l=pin??base.l,[num,first]=a.levels[l],wood=c.wood[l]
+      const range=i?[num-wood,first+wood]:[wood,first]
+      if(pin!==null)pop[i*12+8]=0
+      pop[i*12+10]=l
+      batches.push({...base,l,start:i,range})
+      total+=range[0]/3
+      levels[l]=1
+    }
+    n=2;kernTri=total
+  }
+  // The target cards are the indexed draw of the first grouped level.
+  // Reuse their vertex data, drawing only the spray during the handoff.
+  if(!mode&&solo?.controls)solo.controls.handoff=null
+  if(!mode&&solo?.controls?.grouped&&solo.fernanteil===0){
+    const leaf=batches[solo.controls.split?1:0],target=solo.controls.clusterStart??3
+    if(leaf?.l===target-1&&pop[leaf.start*12+8]>0){
+      const at=leaf.start*12,start=n*12,range=solo.controls.grouped
+      pop.set(pop.subarray(at,at+12),start)
+      pop[start+8]=0;pop[start+9]=-pop[at+8];pop[start+10]=target
+      const [num,first]=leaf.a.levels[leaf.l],wood=solo.controls.wood[leaf.l]
+      const k=pop[at+8],schedule=solo.controls.schedule
+      const spans=schedule?softRanges(schedule,k):{from:[num-wood,first+wood],to:range}
+      const trunk=solo.controls.split?batches[0]:{...leaf,range:[wood,first]}
+      const from={...leaf,range:spans.from},to={...leaf,start:n++,l:target,range:spans.to}
+      solo.controls.handoff={wood:trunk,from,to,k}
+      // Colour, both shadow maps and mesh view consume the same ranges.
+      // Wood shares the outgoing instance but always keeps its full range.
+      batches.length=0
+      batches.push(trunk)
+      if(spans.from[0])batches.push(from)
+      if(spans.to[0])batches.push(to)
+      total+=(spans.from[0]+spans.to[0]-(num-wood))/3
+      kernTri=total
+    }
   }
   if(n*12>pop.length)throw Error("Instance buffer too small")
   upload(pop,n)

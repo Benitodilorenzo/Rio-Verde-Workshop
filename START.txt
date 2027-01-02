@@ -5,16 +5,29 @@ Play Flight of the Macaw in your browser at https://rio-verde-ara.equallyric132.
 The online demo uses its own forest. Open Game inside the workshop to fly through your edited collection.
 
 Getting started
-Extract the entire ZIP and open Workshop.html in Chrome or Edge with WebGPU enabled. Keep the Data and Modules folders alongside Workshop.html. The portable workshop runs locally without a server or Node.js.
+Open Workshop.html in Chrome or Edge with WebGPU enabled. Keep the Data and Modules folders alongside Workshop.html. The portable workshop runs locally without a server or Node.js.
 
-Use Plant, Forest Lab and Game to switch views. The workshop loads one world preview at a time. Allow time for the GPU to create impostors on first use. If memory is limited, return to Plant and close other instances.
+Switch between Editor, Forest and Game at the top. Return to Editor to make changes. The first preview may take a moment to load.
 
 Plant editor
 Select a species and choose Next variant. Enter 0 to return to the base model. The same template, growth stage, variant number and precision reproduce the same starting shape. Randomize a single component to keep the other seeds. Use Undo to step back. Save a GLB to keep an editable model or copy the blueprint to save its settings as text. The editor accepts earlier blueprints as well.
 
-Rainforest uses soft light and haze. Reference uses warmer sunlight and cooler shadows. Both use the same camera and geometry. Use Approach for an eight-direction run or Flyover to inspect the crown from above. Pick an LOD to hold that level, including Impostor only. Auto LOD restores normal transitions.
+Rainforest uses soft light and haze. Sunlight uses warmer light and crisp shadows. The Camera menu includes Approach and Flyover. Select a detail level to hold it, or use Auto LOD to let the tree adapt as you move.
 
-Open Wind & rig to simulate wind and inspect the skeleton. Choose Record loop to store motion for this model. Record again after changing the simulation. Storm includes heavy rain in the preview. Rain is not part of the recording.
+The triangle count stays in the upper left of the viewport. It follows the active plant, including the parts of both foliage levels drawn during a transition. The count excludes the ground, shadows and the wireframe overlay. The closest level can use extra triangles for rounded twigs. The detailed mesh totals are available in Mesh settings.
+
+Tree foliage
+On branching broadleaf trees, Hybrid and Leaf Clusters fit each spray to the visible edges of individual leaves. Hybrid uses your LOD 1 leaf count and size to shape the incoming clusters. Cluster size is a multiplier on the fitted shape. Palms, shield leaves and the original Cloud Forest Giant retain their own construction.
+
+The 25 woody templates and eight palms have three modes in WebGPU. Hybrid uses individual leaves at LOD 0–1 and whole clusters or fronds at LOD 2–4. With the default distances, the blend runs from 9 to 22 m. Each shoot, leaf stalk or frond changes gradually, in the same order as you move away and in reverse as you approach. Open Detail levels and edit the 1 → 2 row to change this transition. Individual Leaves keeps separate blades through LOD 4. Leaf Clusters keeps whole sprays or fronds at every level. Compound leaves count as a single leaf. Palm counts refer to individual pinnae or fan segments in the detailed levels.
+
+Select a level in the size slider or edit its Size × field. Count and size changes take effect with Apply foliage. Choose Auto size to estimate coverage from the current counts. The base mesh budget applies before the detailed shoots are generated. LOD 0 has a separate 300,000 triangle ceiling.
+
+Each foliage mode has its own distance table. Changing the distances or restoring Defaults affects only the selected mode. Editable GLBs and blueprints keep the separate distances. Scene exports use the active mode for each tree. The distance is the gap in metres to the nearest full-detail tree box. Hold keeps the level unchanged. Morph sets the distance over which it blends into the next level. Changing either moves the rows below. Start sets the end of the hold. The default transitions are 0–7, 9–22, 24–39, 41–59 and 63–93 m. Select wood and foliage levels separately to pin either layer while inspecting the other. The combined impostor is disabled while split.
+
+Free flight uses WASD, E to rise, Q to descend, Shift to boost and drag to look around. The wheel moves along the view direction. Escape restores orbit. Save GLB preserves the active foliage configuration and the source clusters. The workshop and its scene exports use the same distances and holds for each applied tree.
+
+Open Wind & rain to simulate wind. Expand Wind animation to record motion. Choose Record loop to store motion for this model. Record again after changing the simulation. Storm includes heavy rain in the preview. Rain is not part of the recording.
 
 Using a variant in the forest
 1. Wait until generation finishes. Open Collection and check which forest model your variant replaces. Models outside the initial collection get a suggested slot. Check the fit when the size or shape changes substantially.
@@ -23,10 +36,10 @@ Using a variant in the forest
 4. Where browser storage is available, local assignments are tied to the browser profile and file path. Before moving the workshop, use Save changes. After moving, use Load changes. Existing collection files remain compatible.
 
 Exporting
-Export Both creates Rio-Verde.zip. Extract it and open Forest-Lab.html or Play.html. They share Scene.js and Data. Export Lab and Export Game each produce an independent ZIP. Keep the files together. Previously exported copies do not change when you edit the collection.
+Open Export and select Forest, Game or Forest and game. Extract the ZIP and open Forest.html or Play.html. Keep the files together. For a single plant, choose Save GLB in the editor.
 
-Forest Lab controls
-Space plays or pauses the tour. F switches between walking and flying. Use WASD to move, E and Q to climb and descend, Shift to speed up and drag to look around. B looks straight down. G shows the wireframe slider. L colors the detail levels. N cycles through calm, wind and storm. H hides or restores the controls.
+Forest controls
+Space plays or pauses the tour. F switches between walking and flying. Use WASD to move, E and Q to climb and descend, Shift to speed up and drag to look around. B looks straight down. G shows the wireframe slider. N cycles through calm, wind and storm. H hides or restores the controls.
 
 Game controls
 Choose River race or Free flight. Open Controls for keyboard, mouse and gamepad instructions. N also changes wind in the game. If your browser blocks gamepad access, open the exported game directly.

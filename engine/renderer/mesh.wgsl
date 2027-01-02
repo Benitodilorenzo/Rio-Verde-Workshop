@@ -8,7 +8,9 @@ struct Edge {
  @location(1) tint:vec3f,
  @location(2) tex:vec2f,
  @location(3) @interpolate(flat) kind:f32,
- @location(4) @interpolate(flat) blend:f32
+ @location(4) @interpolate(flat) blend:f32,
+ @location(5) local:vec3f,
+ @location(6) @interpolate(flat) rvId:u32
 }
 fn number(i:u32)->f32{return bitcast<f32>(raw[i]);}
 fn vector3(i:u32)->vec3f{return vec3f(number(i),number(i+1u),number(i+2u));}
@@ -22,12 +24,15 @@ fn edge(v:u32,pos:vec4f,tint:vec3f)->Edge{
  var a:V;
  let z=15u*ids[u32(model.par.z)+v];
  a.p=vector3(z);a.delta=vector3(z+7u);
+ a.color=unpack4x8unorm(raw[z+4u]);
+ a.color2=unpack4x8unorm(raw[z+11u]);
  a.n=unpack4x8snorm(raw[z+3u]);a.nn=unpack4x8snorm(raw[z+10u]);a.extra=unpack4x8unorm(raw[z+14u]);
  a.uv=vec2f(number(z+5u),number(z+6u));a.st=vec2f(number(z+12u),number(z+13u));
  let p=placed(a,i,z/15u);
  let hue=select(vec3f(.97,.762,.462),vec3f(.48,.945,.76),p.kind>=2u);
  var o=edge(v,p.pos,hue*(.7+.3*abs(dot(rot(p.n,i.cs.xy),C.sun.xyz))));
- o.tex=localUv(p.uv);o.kind=f32(p.kind);o.blend=i.blend.y;
+ o.tex=localUv(p.uv);o.kind=f32(p.kind);o.blend=p.info.z;
+ o.local=p.local;o.rvId=p.rvId;
  return o;
 }
 @vertex fn wireFar(i:Inst,@builtin(vertex_index) v:u32)->Edge{
@@ -84,8 +89,10 @@ fn edgeColor(o:Edge)->vec4f{
   let stroke=1.-smoothstep(.1,.89,gap);
   return vec4f(mix(fill,vec3f(.318,.713,.865),stroke*.85),1.);
  }else{
-  if(o.blend>0.&&dither(o.pos.xy)<o.blend){discard;}
-  if(o.blend<0.&&dither(o.pos.xy)>=-o.blend){discard;}
+  var sample:Out;
+  sample.rvId=o.rvId;sample.local=o.local;sample.pos=o.pos;
+  if(o.blend>0.&&localMask(sample)<o.blend){discard;}
+  if(o.blend<0.&&localMask(sample)>=-o.blend){discard;}
   if(o.kind==2.&&textureSampleBias(leaf,sam,o.tex,-.51).a<.36){discard;}
  }
  return color;

@@ -1,8 +1,8 @@
-// Operation and X-ray view of the articulated frame actually used.
+// Edit the wind simulation and record a loop for the current model.
 export function windlabor(){
  const $=n=>document.getElementById(n),box=$('windlabor'),mode=$('windmodus')
- const cv=$('windsicht'),s=cv.getContext('2d'),ziel=$('waldcanvas')
- const laeuft=$('windpause'),zeit=$('windzeit'),skelett=$('windknochen'),meld=$('windmeldung')
+ const ziel=$('waldcanvas'),animation=$('windzeit').closest('details')
+ const laeuft=$('windpause'),zeit=$('windzeit'),meld=$('windmeldung')
  const felder=['tempo','richtung','boeen','steife','dauer','blatt','zweig','wedel']
  const regen=$('starkregen'),vorgaben={brise:[4,.24],windig:[9,.62],sturm:[24,.92]}
  function wetter(){
@@ -47,9 +47,9 @@ export function windlabor(){
    laeuft.disabled=!['aufnahme','simulation'].includes(g.modus)
    laeuft.textContent=g.pausiert?'Resume':'Pause'
    $('windexport').disabled=!c
-   $('windinfo').textContent=c?c.w.dauer+' s · '+c.w.hz+' Hz · '+dez(c.daten.byteLength/1024,0)+' KiB of rotation data':'No recording yet'
    meld.textContent=msg
-   $('windstatus').textContent=mode.selectedOptions[0].textContent+(g.pausiert?' · Paused':'')
+   const preset=mode.value==='simulation'&&box.querySelector('.wetterwahl button[aria-pressed=true]')
+   $('windstatus').textContent=(preset||mode.selectedOptions[0]).textContent+(g.pausiert?' · Paused':'')
  }
  function set(){
    if(!g)return
@@ -75,7 +75,7 @@ export function windlabor(){
  $('windbacken').onclick=async()=>{
    if(!g)return
    const nr=++vorgang
-   meld.textContent='Computing gusts and spring response…'
+   meld.textContent='Recording a wind loop…'
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
    if(nr!==vorgang||!g)return
    try{g.aufnehmen(werte());status('Loop ready. The GLB will include this recording.')}
@@ -101,69 +101,35 @@ export function windlabor(){
      g.laden(datei);zeigen(g.werte);status('Recording loaded.')
    }catch(e){if(start===g)status(e.message)}
  }
- function zeichne(){
-  const m=g.view
-  if(!m)return
-  const w=ziel.clientWidth,h=ziel.clientHeight,k=Math.min(2,window.devicePixelRatio||1)
-  if(cv.width!==Math.round(w*k)||cv.height!==Math.round(h*k)){
-   cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.style.height=h+'px';cv.style.width=w+'px'
-  }
-  s.setTransform(k,0,0,k,0,0);s.clearRect(0,0,w,h)
-  s.fillStyle='#061d2275';s.fillRect(0,0,w,h)
-  const pal=g.palette,J=g.rig.joints,f=g.anteil??1
-  const p=J.map((r,j)=>{
-    const x=r[1]+(pal[8*j+4]-r[1])*f,y=r[2]+(pal[8*j+5]-r[2])*f,z=r[3]+(pal[8*j+6]-r[3])*f
-    const a=m[3]*x+m[7]*y+m[11]*z+m[15]
-    if(a<=.01)return null
-    return [w*(.5+.5*(m[0]*x+m[4]*y+m[8]*z+m[12])/a),h*(.5-.5*(m[1]*x+m[5]*y+m[9]*z+m[13])/a)]
-  })
-  s.lineCap='round';s.lineJoin='round'
-  for(let t=2;t>=0;t--){
-    s.beginPath()
-    for(let i=1;i<J.length;i++){
-     if(!J[i][0]||!p[i]||!p[J[i][0]])continue
-     const art=J[i][5],grp=art===1||art===3?0:art===5?2:1
-     if(grp!==t)continue
-     s.moveTo(...p[J[i][0]]);s.lineTo(...p[i])
-    }
-    s.strokeStyle=['#ffd47c','#85ffcb','#bee1f4bb'][t]
-    s.lineWidth=[3.5,1.9,.95][t];s.stroke()
-  }
-  s.fillStyle='#fcf8df'
-  for(let i=1;i<J.length;i++)if(p[i]&&J[i][5]!==5){s.beginPath();s.arc(...p[i],J[i][5]===1||J[i][5]===3?3.2:1.75,0,Math.PI*2);s.fill()}
- }
  function update(){
-  cv.hidden=!g||!skelett.checked||ziel.hidden
-  if(!g)return
-  if(!cv.hidden)zeichne()
-  if(!box.open)return
+  if(!g||box.hidden||!box.open||!animation.open)return
   const t=g.zeit
   if(g.modus==='aufnahme')zeit.value=1000*t/g.clip.w.dauer
   else zeit.value=0
   $('winduhr').textContent=dez(t,2)+' s'
-  let weit=0,J=g.rig.joints,p=g.palette
-  for(let i=1;i<J.length;i++){
-    const [,x,y,z]=J[i]
-    weit=Math.max(weit,(x-p[8*i+4])**2+(y-p[8*i+5])**2+(z-p[8*i+6])**2)
-  }
-  $('windauslenkung').textContent=g.fern===1?(g.kronenanteil>0?'Branch motion · impostor':g.wedelanteil>0?'Individual fronds · impostor':'Canopy motion · impostor'):g.wedelnetz?'Frond mesh · wind active':dez(100*Math.sqrt(weit)*(g.anteil??1))+' cm max.'
  }
  function laden(w,id){
    const fortsetzen=g?.modus==='simulation'
    g=w;name=id;vorgang++
-   box.hidden=!g||ziel.hidden;cv.hidden=true
+   box.hidden=!g||ziel.hidden
    if(!g)return
    const r=g.rig
    const palme=r.joints.some(t=>t[5]===4)
    $('wind-wedel').parentElement.style.display=palme?'':'none'
+   box.querySelector('.bewegung summary').textContent=palme?'Leaf and frond movement':'Leaf and branch movement'
    $('wind-zweig').parentElement.style.display=palme?'none':''
    if(!fortsetzen)regen.checked=false
-   $('windmasse').textContent=(r.joints.length-1)+' joints · '+r.zweige+(r.joints.some(x=>x[5]===4)?' fronds':' branches')+(r.fein?' · '+r.fein+' twigs':'')
-   if(g.clip){regen.checked=false;zeigen(g.werte);box.open=true}
+   if(g.clip){regen.checked=false;zeigen(g.werte)}
    else if(fortsetzen)g.simulation(werte())
    else if(!manuell)zeigen(g.werte)
    status();update()
  }
- return {laden,update,aktiv(an){box.hidden=!an||!g;cv.hidden=true}}
+ function sync(){
+   if(!g)return
+   regen.checked=!!g.regen
+   if(g.modus==='simulation'||g.modus==='aufnahme')zeigen(g.werte)
+   status()
+ }
+ return {laden,update,sync,aktiv(an){box.hidden=!an||!g}}
 }
 

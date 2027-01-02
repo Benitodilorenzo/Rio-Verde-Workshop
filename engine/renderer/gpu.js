@@ -47,6 +47,7 @@ export async function renderer(canvas,host){
  // Sun stand of the previous workshop (solarVector(560)).
  const werklicht=vec(-.34477144215,.59986058099,-.72201103596).normalize()
  let klassisch=false,neuerSchatten=false,vierfach=false
+ const stable=!!solo?.controls?.stable
  const palme=!!(solo&&arten[0].windRig?.joints.some(t=>t[5]===4))
 const ortho=(x,z,L,flug=false)=>{
  let c=vec(x,solo?arten[0].h*.47:8,z)
@@ -88,7 +89,7 @@ const ortho=(x,z,L,flug=false)=>{
  const samp=d.createSampler({addressModeU:'repeat',addressModeV:'repeat',minFilter:'linear',magFilter:'linear',mipmapFilter:'linear'})
  const opaque=d.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'})
  const layout=(types,start=0)=>d.createBindGroupLayout({entries:types.map((s,i)=>({binding:i+start,visibility:s==='u'||s==='p'||s==='s'?3:s==='h'||s==='g'||s==='l'?1:2,...(s==='r'||s==='g'||s==='p'?{buffer:{type:'read-only-storage'}}:s==='u'?{buffer:{}}:s==='s'||s==='c'?{sampler:{type:s==='c'?'comparison':'filtering'}}:{texture:{sampleType:s==='h'?'unfilterable-float':s==='d'?'depth':'float',viewDimension:s==='a'?'2d-array':s==='v'?'3d':'2d'}})}))})
- const global=layout(['u','s','a','f','h','f','f','l']),species=layout(['u','f','f','f','f','f','f','v','r','p','g','g','r']),shadow=layout(['d','d','c','d'])
+ const global=layout(['u','s','a','f','h','f','f','l']),species=layout(['u','f','f','f','f','f','f','v','r','p','g','g','r','g']),shadow=layout(['d','d','c','d'])
  const wQuelle=d.createBindGroupLayout({entries:[8,9,10,11].map(binding=>({binding,visibility:4,buffer:{type:'read-only-storage'}}))})
  const wZiel=d.createBindGroupLayout({entries:[{binding:18,visibility:4,buffer:{type:'storage'}}]})
  const wLayout=d.createPipelineLayout({bindGroupLayouts:[wZiel,wQuelle]})
@@ -107,7 +108,7 @@ const ortho=(x,z,L,flug=false)=>{
  const [plant,floor,air,water,shadows,shoot,scatter,taa,grade,bedCopy]=await Promise.all([
   pipeline('plant','treeColor',[species,shadow],[mesh,inst]),
   pipeline('earth','earthColor',[empty,shadow],[terrain]),pipeline('screen','air',[],[],[hdr],2),
-  pipeline('river','water',[reflection,shadow]),pipeline('plant','depthOnly',[species],[mesh,inst],[]),
+  pipeline('river','water',[reflection,shadow]),pipeline('caster','depthOnly',[species],[mesh,inst],[]),
   pipeline('capture','copyImage',[species],[mesh],['rgba8unorm','rgba8unorm']),
   pipeline('screen','scatter',[atmos,shadow],[],[hdr],0),pipeline('screen','taa',[repro],[],[hdr],0),pipeline('screen','grade',[final],[],[fmt],0),pipeline('screen','bedCopy',[atmos],[],[hdr],0)
  ])
@@ -303,10 +304,11 @@ const ortho=(x,z,L,flug=false)=>{
     a.wPose={quelle:bind(wQuelle,[extra,a.geo,a.bewegung.buffer,a.bewegung.skin],8),
      ziel:bind(wZiel,[wPuffer],18),gruppen:w.gruppen.map(n=>Math.ceil(n/64)),aktiv:false}
   }
-  a.grp=bind(species,[params,lf,A,N,...t,formfeld,extra,a.geo,a.bewegung.buffer,a.bewegung.skin,wPuffer])
+  const anchors=buf(solo?.controls?.solar??new Uint32Array(2),B.STORAGE)
+  a.grp=bind(species,[params,lf,A,N,...t,formfeld,extra,a.geo,a.bewegung.buffer,a.bewegung.skin,wPuffer,anchors])
   const pass=encoder.beginRenderPass({colorAttachments:stage.targets.map(x=>att(view(x))),depthStencilAttachment:zatt(stage.z)})
   pass.setPipeline(shoot);pass.setBindGroup(0,main.group)
-  pass.setBindGroup(1,bc?a.grp:bind(species,[params,lf,A,N,fallback,fallback,fallback,formfeld,extra,a.geo,a.bewegung.buffer,a.bewegung.skin,wPuffer]))
+  pass.setBindGroup(1,bc?a.grp:bind(species,[params,lf,A,N,fallback,fallback,fallback,formfeld,extra,a.geo,a.bewegung.buffer,a.bewegung.skin,wPuffer,anchors]))
   pass.setVertexBuffer(0,a.geo,0,a.base);pass.setIndexBuffer(a.geo,'uint32',a.base)
   pass.drawIndexed(a.levels[4][0],144,a.levels[4][1]);pass.end()
   for(let f of stage.targets)mips(encoder,f)
@@ -349,10 +351,10 @@ const ortho=(x,z,L,flug=false)=>{
  const bewegt=arten.filter(a=>a.bewegung?.bild)
  const bytesWind=arten.reduce((s,a)=>s+(a.bewegung?.bytes||0),0)
  const einzelWind=solo?arten[0].bewegung.solo:null
- const wurf=einzelWind?buf(new Float32Array([0,0,0,1,1,0,1,0,0,0,0,1]),B.VERTEX):null
+ const wurf=solo?buf(new Float32Array([0,0,0,1,1,0,1,0,0,0,4,1]),B.VERTEX):null
  const nurBaum=()=>filter.keinKlein
  const nahbereich=wald.filter(p=>!p.saum)
- const kapazitaet=nahbereich.length+Math.min(extraWald,50000)
+ const kapazitaet=(solo?1:0)+nahbereich.length+Math.min(extraWald,50000)
 
  let vorab=STANDARD[3]
  let nahplus=!!solo||!!flug?.verbunden,seite=solo||flug?.verbunden?1:0,ebene=0
@@ -438,7 +440,7 @@ const ortho=(x,z,L,flug=false)=>{
     if(!sh&&vegetation?.draw(pass,z,1-j)){indirekt=true;continue}
     if(indirekt){indirekt=false;pass.setVertexBuffer(1-j,instance)}
     if(j){pass.draw(ecken,anz,0,start);continue}
-    const level=z.teil?a.teil:a.levels[l]
+    const level=z.range??(z.teil?a.teil:a.levels[l])
     pass.drawIndexed(level[0],anz,level[1],0,start)
    }
   }
@@ -469,7 +471,7 @@ const ortho=(x,z,L,flug=false)=>{
      near.copy(solo?ortho(0,0,extent):ortho(-5,-6,51))
      wide.copy(solo?ortho(0,0,max(9,extent*2.6)):ortho(0,-26,213))
      lichtMatrix=null;lichtmatrizen()
-     if(solo&&einzelWind)neuerSchatten=true
+     if(solo)neuerSchatten=true
      else schattenBauen()
      prev=null;jitter=0;spiegel=null
    }
@@ -542,18 +544,43 @@ const ortho=(x,z,L,flug=false)=>{
      einzelWind.view=vp.elements
     }
     const neu=a.bewegung.bild(time,windAn,nah,!!solo||a.windnah)
-    if(solo&&(neu||neuerSchatten)){
+
+    if(solo&&neu)neuerSchatten=true
+  }
+  if(solo){
+    const ctl=solo.controls??(solo.controls={})
+    const key=[Math.min(4,solo.stufe),solo.gleiten,ctl.split,ctl.trunk,ctl.leaves,ctl.follow?.join('/'),ctl.revision??0].join(':')
+    // Original wind is analytic. It changes without a new skeleton pose.
+    // Share its phase and distance attenuation with the colour pass.
+    const wave=stable&&einzelWind?.modus==='original'
+    // Beyond the analytic flutter range every vertex is back at rest.
+    // Refresh once when crossing it, then the cached map is exact.
+    const species=arten[0],root=species.group[0]
+    const reach=species.fein>0?42:54
+    const phaseDistance=wave?clamp(hypot(x-root.x,y-root.y,z-root.z)/min(1,species.fern*max(.78,root.size)),18,reach):reach
+    const animated=wave&&(phaseDistance!==ctl.shadowDistance||phaseDistance<reach&&time!==ctl.shadowTime)
+    if(neuerSchatten||ctl.lastShadow!==key||animated){
+     ctl.shadowTime=time;ctl.shadowDistance=phaseDistance
+     if(wave){
+       set(sunA,near,eye,time,near,near,4096,4096,1,0,sun)
+       set(sunB,wide,eye,time,wide,wide,1024,1024,1,0,sun)
+     }
      neuerSchatten=false
-     // Main shadow of the workshop from the same pose, also during pause.
+     ctl.lastShadow=key
      for(const [sm,c] of [[sm1,sunA],[sm2,sunB]]){
        const pass=enc.beginRenderPass({colorAttachments:[],depthStencilAttachment:zatt(sm)})
-       pass.setPipeline(shadows);pass.setBindGroup(0,c.group);pass.setBindGroup(1,a.grp)
-       pass.setVertexBuffer(0,a.geo,0,a.base);pass.setVertexBuffer(1,wurf)
-       pass.setIndexBuffer(a.geo,'uint32',a.base);pass.drawIndexed(a.levels[0][0],1,a.levels[0][1]);pass.end()
+       if(solo.fernanteil===1){
+         // The last real mesh is the light-space source of the distant views.
+         const a=arten[0]
+         pass.setPipeline(shadows);pass.setBindGroup(0,c.group);pass.setBindGroup(1,a.grp)
+         pass.setVertexBuffer(0,a.geo,0,a.base);pass.setVertexBuffer(1,wurf)
+         pass.setIndexBuffer(a.geo,'uint32',a.base);pass.drawIndexed(a.levels[4][0],1,a.levels[4][1])
+       }else trees(pass,c,data.batches,true)
+       pass.end()
      }
     }
   }
-  vegetation?.prepare(data,{y,wind:windAn,filter,vertices:ecken,active:early&&vorab&&!filter.offen&&data.levels[4]+data.levels[3]>0})
+    vegetation?.prepare(data,{y,wind:windAn,filter,vertices:ecken,active:early&&vorab&&!filter.offen&&data.levels[4]+data.levels[3]>0})
   let passWind=null
   for(const a of bewegt)if(a.wPose?.aktiv){
     passWind??=enc.beginComputePass()
@@ -644,7 +671,10 @@ const ortho=(x,z,L,flug=false)=>{
    const pass=enc.beginRenderPass({colorAttachments:[{view:frame.createView(),loadOp:'load',storeOp:'store'}],depthStencilAttachment:{view:depth.createView(),depthLoadOp:'load',depthStoreOp:'store'}})
    pass.setPipeline(water);pass.setBindGroup(0,main.group);pass.setBindGroup(1,waterGroup);pass.setBindGroup(2,shadowsGroup);pass.draw(riverCount);pass.end()
   }
-  post(vol,scatter,atmosGroup,true);post(hist[1-histId],taa,histGroup[histId]);histId=1-histId
+  post(vol,scatter,atmosGroup,true)
+  post(hist[1-histId],taa,histGroup[histId])
+  histId=1-histId
+
   const target=ctx.getCurrentTexture()
   post(target,grade,finalGroup[histId])
   if(wetter){
@@ -667,7 +697,7 @@ const ortho=(x,z,L,flug=false)=>{
     if(z.l===5)continue
     let a=z.a
     pass.setBindGroup(1,a.grp);pass.setBindGroup(3,a.raw)
-    const level=z.teil?a.teil:a.levels[z.l]
+    const level=z.range??(z.teil?a.teil:a.levels[z.l])
     pass.draw(level[0],z.anz,level[1],z.start)
    }
    pass.setPipeline(wFar)

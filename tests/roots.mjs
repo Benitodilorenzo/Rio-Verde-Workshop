@@ -11,6 +11,27 @@ const modelle = JSON.parse(basis('models.json'))
 const rollen = new Map([['Stützwurzel',1],['Wurzelgabel',1],['Wurzelstachel',3],
   ['Wurzelfaser',2],['Rhizom',2],['Haftwurzel',2]])
 let proben=0
+// A closed petiole ends in one vertex instead of an open ring. Following
+// organs can therefore move in the vertex buffer, and the budget allocator
+// can refine a root ring. Match the actual root endpoints, including their
+// material and organ codes, against the stock model at every detail level.
+function checkPalmRoots(f,netze,mesh,a,start,wo){
+  const index=new Uint32Array(start.buffer,start.byteOffset+60*a.count)
+  const key=(data,i)=>data.subarray(60*i,60*i+12).toString('hex')+'/'+data[60*i+15]+'/'+data[60*i+19]
+  const data=Buffer.from(mesh.buffer,mesh.byteOffset,mesh.byteLength)
+  for(const [l,[count,first]] of a.levels.entries()){
+    const stock=new Set()
+    for(const i of index.subarray(first,first+count)){
+      if(start[60*i+15]===1&&start[60*i+19])stock.add(key(start,i))
+    }
+    const offset=netze.filter(t=>t.l<l||t.l===l&&t.m==='bole').reduce((s,t)=>s+t.n,0)
+    for(const q of f.jobs)if(rollen.has(q.art)){
+      for(const i of [q.erster[l],q.letzter[l]-1]){
+        assert.ok(stock.has(key(data,offset+i)),wo+' displaced '+q.art+' at LOD '+l)
+      }
+    }
+  }
+}
 for (const id of Object.keys(VORLAGEN)) {
   const typ=vorlage(id).stamm.trieb
   if (!['rohr','staude'].includes(typ)) continue
@@ -50,11 +71,14 @@ for (const id of Object.keys(VORLAGEN)) {
     const a=nr===0&&modelle.find(x=>x.id===id)
     if(a){
       const start=gunzipSync(Buffer.from(basis('Data/'+assetFile(id)).match(/"mesh":"([^"]+)"/)[1],'base64'))
-      assert.deepEqual(masse.levels,a.levels,wo)
-      for(let i=0;i<masse.count;i++){
-        const b=60*i
-        assert.equal(start[b+15],mesh[b+15],wo)
-        if(mesh[b+15]===1)assert.equal(start[b+19],mesh[b+19],wo+' Kennung')
+      if(typ==='rohr')checkPalmRoots(f,netze,mesh,a,start,wo)
+      else{
+        assert.deepEqual(masse.levels,a.levels,wo)
+        for(let i=0;i<masse.count;i++){
+          const b=60*i
+          assert.equal(start[b+15],mesh[b+15],wo)
+          if(mesh[b+15]===1)assert.equal(start[b+19],mesh[b+19],wo+' Kennung')
+        }
       }
     }
     proben++

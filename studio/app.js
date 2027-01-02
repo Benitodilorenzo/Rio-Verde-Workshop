@@ -35,7 +35,9 @@ function say(t,laufend=false){
  if(t&&!laufend)timer=setTimeout(()=>{$('status').hidden=true},6000)
 }
 function refresh(){
- $('num').textContent=changed.size?changed.size+' new':'32'
+ $('num').textContent=changed.size
+ $('num').hidden=!changed.size
+ $('num').title='Custom plants in this collection'
  $('storage').textContent=repo?'This browser remembers your assignments. Save changes to transfer them to another computer.':'Temporary session. Save changes before closing.'
  $('changes').replaceChildren()
  for(const [id,r] of changed){
@@ -48,7 +50,7 @@ function refresh(){
  $('save').disabled=!changed.size||locked
  $('set').disabled=!selected||busy||locked||building
  $('open').disabled=locked
- for(const id of ['lab','play','zipLab','zipPlay','zipBoth'])$(id).disabled=locked||(building&&!!selected)
+ for(const id of ['lab','play','export','zipLab','zipPlay','zipBoth'])$(id).disabled=locked||(building&&!!selected)
  $('editor').disabled=locked
  $('slot').disabled=locked||!selected||building
  $('load').disabled=locked
@@ -74,11 +76,12 @@ function selectModel(b){
  $('model').textContent=b.name+' · '+b.h.toFixed(1)+' m · Variant '+b.nummer
  needs=b.serial>1&&(b.nummer!==0||b.bearbeitet||b.phase||b.geladen||!catalog.has(b.id))
  hint()
- if(needs)say((base.id===b.id?'Variant '+b.nummer+' of '+base.name:b.name+' in place of '+base.name)+' is queued for both exports. Review it in Collection.')
+ if(needs)$('open').title=b.name+' will replace '+base.name+' in the next preview or export.'
+ else $('open').title='Manage plants in the forest and game'
  refresh()
 }
 function hint(){
- $('hint').textContent=needs?'This variant will be applied when you open a preview or export.':'Choose Apply to replace the current model. Select Original to restore it in the forest.'
+ $('hint').textContent=needs?'Your next preview or export will use this design. Select Apply to keep it before editing another plant.':'Select Apply to use this design in previews and exports.'
 }
 $('slot').onchange=()=>{needs=true;hint()}
 function packageModel(){
@@ -98,7 +101,7 @@ async function apply(force){
  try{
   const id=$('slot').value
   if(!catalog.has(id))throw Error('Select a slot in the collection.')
-  say(selected.name+' · Preparing mesh, leaf atlas and wind…',true)
+ say('Preparing '+selected.name+'…',true)
   const r=await packageModel()
   if(r.meta.h>7!== (catalog.get(id).h>7))throw Error('Choose a slot that matches this plant’s height.')
   await store(id,{...r,id})
@@ -160,18 +163,18 @@ function getCode(){
 }
 async function zip(lab){
  await apply(false)
- const both=lab==='beide',name=both?'Forest Lab and Game':lab?'Forest Lab':'Game',base=both?'Rio-Verde':'Rio-Verde-'+(lab?'Forest-Lab':'Game')
+ const both=lab==='beide',name=both?'Forest and game':lab?'Forest':'Game',base=both?'Rio-Verde':'Rio-Verde-'+(lab?'Forest':'Game')
  say('Preparing '+name+'…',true)
  await getCode()
  const ar=zipPack()
  if(both){
   ar.add(base+'/Scene.js',definitionen()+RioStart.toString()+'\nRioStart()')
-  for(const [file,flag] of [['Forest-Lab',true],['Play',false]]){
+  for(const [file,flag] of [['Forest',true],['Play',false]]){
    ar.add(base+'/'+file+'.html',basis.frame[0]+'window.RIO_LAB='+flag+';</script><script src="Scene.js">'+basis.frame[1])
   }
  }else{
  const entry=header(lab)+RioStart.toString().replaceAll('</script','<\\/script')+'\nRioStart()'+basis.frame[1]
- ar.add(base+'/'+(lab?'Forest-Lab':'Play')+'.html',entry)
+ ar.add(base+'/'+(lab?'Forest':'Play')+'.html',entry)
  }
  let done=0
  for(const key of ['boden',...catalog.keys()]){
@@ -183,12 +186,12 @@ async function zip(lab){
  say(name+' ZIP ready. Extract the entire archive before opening it.')
 }
 for(const k of ['editor','lab','play'])$(k).onclick=()=>action(()=>view(k))
-$('zipLab').onclick=()=>action(()=>zip(true))
-$('zipPlay').onclick=()=>action(()=>zip(false))
-$('zipBoth').onclick=()=>action(()=>zip('beide'))
+for(const [id,destination] of [['zipLab',true],['zipPlay',false],['zipBoth','beide']]){
+ $(id).onclick=()=>{$('exports').hidePopover();action(()=>zip(destination))}
+}
 $('open').onclick=()=>{say('');$('bestand').showModal()}
 $('close').onclick=()=>$('bestand').close()
-$('set').onclick=()=>action(async()=>{await apply(true);$('bestand').close();say('Model applied to Forest Lab and the game.');if(mode!=='editor')await view(mode)})
+$('set').onclick=()=>action(async()=>{await apply(true);$('bestand').close();say('Plant added to the forest and game.');if(mode!=='editor')await view(mode)})
 $('save').onclick=()=>action(async()=>{
  const parts=['{"version":1,"list":[\n']
  let i=0

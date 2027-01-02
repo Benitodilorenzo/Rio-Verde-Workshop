@@ -9,7 +9,7 @@ export function packeNetze(netze){
  const levels=[]
  for(let j=0;j<5;j++){
   const first=u
-  for(const {m,n,A,I:e} of netze.filter(n=>n.l===j)){
+  for(const {m,n,A,I:e,patina} of netze.filter(n=>n.l===j)){
    const t=['bole','bark','spray','lamina'].indexOf(m)
    if(t<0||A.length!==29*n||e.length%3)throw Error('Unexpected mesh at level '+j)
    for(let i=0;i<n;i++){
@@ -25,10 +25,16 @@ export function packeNetze(netze){
     // The fourth color channel of the branch group is free. The organ ID remains
     // received in GLB. No change of wind binding or vertex size.
     const organ=A[a+13]
-    buf[k+19]=t===1?(organ===11?1:organ===12||organ===7?2:organ===13?3:0):Math.max(0,organ-128)
+    buf[k+19]=t===1?(organ===11?1:organ===12||organ===7?2:organ===13?3:organ===14?4:0):Math.max(0,organ-128)
     F[o+5]=A[a+9];F[o+6]=A[a+10];F[o+12]=A[a+27];F[o+13]=A[a+28]
     buf[k+56]=un(A[a+11]*.5);buf[k+57]=un(A[a+22]*.5)
     buf[k+58]=un(A[a+12]*.5+.5);buf[k+59]=un(A[a+18]*.5+.5)
+    // A shoot uses both patina bytes for its wind attachment. Store its
+    // inherited moss weight in target alpha, above the two leaf flags.
+    if(patina&&(organ===252||organ===253)){
+      const moss=patina[buf[k+58]+256*buf[k+59]]
+      buf[k+47]=3+Math.round(252*Math.max(0,Math.min(1,.5+.5*moss)))
+    }
    }
    for(const v of e)I[u++]=offset+v
    offset+=n

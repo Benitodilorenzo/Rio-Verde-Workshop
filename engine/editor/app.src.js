@@ -1,7 +1,10 @@
 import {toEnglish, fromEnglish, fieldLabel} from './blueprints.js'
 import {ready as rioReady,block as rioBlock} from './output.js'
+import {canopyPanel} from './canopy-panel.js'
+import {freeFlight} from './free-flight.js'
+import {canopyModel,restoredCanopy} from '../renderer/canopy.js'
 import {waldansicht} from './forest.js'
-import {waldformat} from '../renderer/format.js'
+import {canopyFormat,waldformat} from '../renderer/format.js'
 import * as T from 'three/webgpu'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {makeMaterials,U} from '@scene/games/anderswelt/src/light.js'
@@ -19,7 +22,7 @@ import {durchblick} from './transparency.mjs'
 import {faeden} from './threads.mjs'
 import {saeulen} from './pillars.mjs'
 import {anfahrt,bahn,hindernisse} from './camera-path.mjs'
-import {schalter,wert,auswahl,beschreibung} from './controls.mjs'
+import {schalter,wert,auswahl} from './controls.mjs'
 import {kuppel,RINGE} from './dome.mjs'
 import {umriss} from './outline.mjs'
 import {rindenmaterial} from './bark.mjs'
@@ -95,7 +98,14 @@ async function wachse(){if(laeuft){nochmal=true;return}laeuft=true;sperre(true);
   holz=ergebnis.holz
   aktivesHolz=await holzmaterial(p);await zeige(ergebnis.netze,holz.form,p);baum.zeit=(performance.now()-t0)/1000;baum.zahl=ergebnis.zahl;baum.saat=ergebnis.saat;baum.neu=ergebnis.neu;melde()
  }catch(e){if(zuletztGebaut&&!nochmal){({plan,art,nummer,bearbeitet,phase}=JSON.parse(zuletztGebaut));if(verlauf.at(-1)===zuletztGebaut)verlauf.pop();$('#zurueck').disabled=!verlauf.length;regler()}console.error(e);sage('Something went wrong. '+String(e.message??e).slice(0,160),true)}finally{laeuft=false;sperre(false);if(nochmal){nochmal=false;wachse()}}}
-const sage=(t,fehler)=>{const e=$('#stand');e.textContent=t;e.classList.toggle('fehler',!!fehler)}
+let messageTimer
+function sage(text,error=false){
+ const el=$('#stand')
+ clearTimeout(messageTimer)
+ el.textContent=text
+ el.classList.toggle('fehler',error)
+ if(text&&!error&&!gesperrt)messageTimer=setTimeout(()=>sage(''),4200)
+}
 // ---------- Bild ----------
 const sz=new T.Scene(),insel=new T.Group(),baumG=new T.Group();sz.add(insel);insel.add(baumG)
 const kam=new T.PerspectiveCamera(50,1,.053,1120);kam.layers.enable(1)
@@ -222,9 +232,30 @@ function fahre(dt){
  st.target.set(X,Y+q.hoch,Z);kam.position.set(X+q.d*cos(q.winkel),Y+q.aug,Z+q.d*sin(q.winkel))
  return q.fov
 }
+// Keep an expanded group in view, including the foliage choices when they fit.
+const inspector=$('#inspector')
+inspector.addEventListener('click',e=>{
+ const panel=e.target.closest('summary')?.parentElement
+ if(!panel||panel.open||e.defaultPrevented)return
+ requestAnimationFrame(()=>{
+   if(!panel.open)return
+   const section=panel.id==='canopy-settings'?$('#canopy'):panel
+   const target=section.offsetHeight<=inspector.clientHeight?section:panel
+   target.scrollIntoView({block:target.offsetHeight>inspector.clientHeight?'start':'nearest'})
+ })
+})
+const cameraMenu=$('#camera-menu')
+document.addEventListener('pointerdown',e=>{if(!cameraMenu.contains(e.target))cameraMenu.open=false})
+document.addEventListener('focusin',e=>{if(!cameraMenu.contains(e.target))cameraMenu.open=false})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+   if(cameraMenu.open){cameraMenu.open=false;cameraMenu.querySelector('summary').focus()}
+   fahrtEnde()
+   st.autoRotate=false;$('#dreh').setAttribute('aria-pressed','false')
+ }
+})
 $('#fahrt').onclick=startFahrt
 st.addEventListener('start',fahrtEnde)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fahrtEnde()})
 for(const x of ['#lupe','#dreh','#stufe','#weit']){
  const b=$(x)
  for(const e of ['pointerdown','keydown','input'])b.addEventListener(e,()=>{
@@ -266,8 +297,60 @@ function stelle(k){
 function abstand(d){fahrtEnde();if(baum&&(luft||himmel().h>.12&&gross==='ganz'&&plan.stamm.trieb!=='staude')){const {a,h}=himmel();obenBleiben();hang(h,d,a);return}if(gross==='oben'||gross!=='ganz'&&d>12*FernSkala)stelle('ganz');const w=atan2(kam.position.z-Z,kam.position.x-X);kam.position.set(X+cos(w)*d,Y+(plan.stamm.trieb==='staude'?kam.position.y-Y:min(kam.position.y-Y,max(min(1.7,1.7*M),d*.6))),Z+sin(w)*d)}
 const FELDER=[['position',3,0],['normal',3,3],['tint',3,6],['uv',2,9],['flex',1,11],['patina',1,12],['strand',1,13],['rise',1,14],['zielA',4,15],['zielB',4,19],['zielC',4,23],['zielD',2,27]]
 let formF=null,wasserspiegel
-async function zeige(netze,form,p,st=streckung(p),fern=null,windclip=null){fest3=form;formF.streck.value=st
- const modell=wald.packen(netze,p,art)
+let incomingCanopy=null
+const flight=freeFlight(cv,kam,st,()=>{fahrtEnde();luft=false;lupe=false;$('#lupe').setAttribute('aria-pressed','false')})
+function publishModel(){
+ const model=canopies.current
+ if(!model||!wald.aktiv)return
+ rioReady(model,model.blatt,aktivesHolz===mF?null:rindenkarte,{name:VORLAGEN[art]?.name??'Draft',nummer,phase,bearbeitet:true,fern:sichtweiten(model.plan).f,geladen:!!fremdblatt})
+}
+const canopies=canopyPanel(async settings=>{
+ if(gesperrt||!canopies.current)return
+ const prev=canopies.current,w=wald.gpu?.wind
+ sperre(true);sage('Growing foliage…')
+ try{
+   await new Promise(resolve=>setTimeout(resolve,30))
+   const model=canopyModel(prev.source,settings)
+   for(const k of ['split','trunk','leaves'])model.controls[k]=prev.controls[k]
+   model.windclip=w?.speichern()
+   await wald.laden(model,model.blatt,aktivesHolz===mF?null:rindenkarte)
+   if(!wald.aktiv)throw Error(wald.fehler)
+   const next=wald.gpu.wind
+   if(w&&next){
+     if(w.modus==='stille')next.stille()
+     if(w.modus==='original')next.original()
+     if(w.modus==='simulation')next.simulation(w.werte)
+     if(w.modus==='aufnahme')next.suche(w.zeit)
+     next.pause(w.pausiert);next.regen=w.regen
+     wald.syncMotion()
+   }
+   canopies.show(model);tafel();publishModel()
+   sage('')
+ }catch(e){sage(e.message,true);throw e}finally{sperre(false)}
+},()=>{tafel();publishModel()})
+async function zeige(netze,form,p,st=streckung(p),fern=null,windclip=null,restore=null){
+ flight.stop()
+ fest3=form;formF.streck.value=st
+ let modell
+ const blattKey=[p.blaetter.form,p.blaetter.saat,p.bewuchs.nische,p.bewuchs.saat].join('/')
+ if(fremdblatt||blattKey!==laubjetzt){laubjetzt=fremdblatt?'datei':blattKey;globalThis.LAUBNEU?.()}
+ if(p.stamm.trieb!=='staude'&&r.backend.isWebGPUBackend){
+   const image=globalThis.LAUBTEX.image
+   const blatt=document.createElement('canvas')
+   blatt.width=blatt.height=image.height
+   blatt.getContext('2d').drawImage(image,0,0)
+   const source={netze,plan:p,id:art,blatt}
+   const prefs=canopies.settings(JSON.stringify([art,phase,nummer,p]),restore?restoredCanopy(restore):incomingCanopy)
+   incomingCanopy=null
+   sage('Growing foliage…')
+   modell=canopyModel(source,prefs)
+   // The fallback editor uses world coordinates in place. Keep generator
+   // inputs local and immutable for mode switches and model export.
+   netze=netze.map(g=>({...g,A:g.A.slice()}))
+ }else{
+   incomingCanopy=null
+   modell=wald.packen(netze,p,art)
+ }
  if(modell)modell.windclip=windclip
  const zuvor=M,wechsel=sichtweiten(p)
  M=massstab(p);FernSkala=wechsel.f
@@ -286,15 +369,14 @@ async function zeige(netze,form,p,st=streckung(p),fern=null,windclip=null){fest3
   const buf=new T.InterleavedBuffer(A,BREIT),g=new T.BufferGeometry();for(const[k,w,o]of FELDER)g.setAttribute(k,new T.InterleavedBufferAttribute(buf,w,o));if(n.m==='spray'||n.m==='lamina'){g.setAttribute('fold',new T.BufferAttribute(new Float32Array(4*n.n),4));g.setAttribute('crownCorner',new T.BufferAttribute(new Float32Array(4*n.n),4));g.userData.fold=n.m}
   g.setIndex(new T.BufferAttribute(n.I,1));g.computeBoundingSphere();const o=new T.Mesh(g,n.m==='bole'?aktivesHolz.bole:n.m==='bark'?aktiveFaser.bark:m[n.m]);o.userData.surface=n.m;o.userData.form=n.m==='bole'?1:0;o.visible=false;baumG.add(o);b.teile.push({o,l:n.l});b.t[n.l]+=n.t;(b.art[n.m]??=[0,0,0,0,0])[n.l]=n.t}
  form3d.image.data.set(new Uint8Array(form));form3d.needsUpdate=true
- const blattKey=[p.blaetter.form,p.blaetter.saat,p.bewuchs.nische,p.bewuchs.saat].join('/')
- if(fremdblatt||blattKey!==laubjetzt){laubjetzt=fremdblatt?'datei':blattKey;globalThis.LAUBNEU?.()}
  if(alt)for(const t of alt.teile){baumG.remove(t.o);t.o.geometry.dispose()}baum=b;const war=FERN.stetig.value;FERN.stetig.value=stetig(p)?1:0;fange(fern);FERN.kuppel.wasser(wasserspiegel(p,M,b.fern.oben))
  if((!alt&&stetig(p))||war!==FERN.stetig.value||M!==zuvor||gross==='oben'||gross==='ganz'&&alt?.kennung!==art&&stetig(p))stelle(gross)
  b.kennung=art
+ canopies.show(modell)
  if(modell){
-  sage('Building impostor dome and shadows…')
-  await wald.laden(modell,globalThis.LAUBTEX.image,aktivesHolz===mF?null:rindenkarte)
-  rioReady(modell,globalThis.LAUBTEX.image,aktivesHolz===mF?null:rindenkarte,{name:VORLAGEN[art]?.name??'Draft',nummer,phase,bearbeitet,fern:wechsel.f,geladen:!!fremdblatt})
+  sage('Finishing preview…')
+  await wald.laden(modell,modell.blatt??globalThis.LAUBTEX.image,aktivesHolz===mF?null:rindenkarte)
+  rioReady(modell,modell.blatt??globalThis.LAUBTEX.image,aktivesHolz===mF?null:rindenkarte,{name:VORLAGEN[art]?.name??'Draft',nummer,phase,bearbeitet,fern:wechsel.f,geladen:!!fremdblatt})
  }
  m.changeAt=(m.changeAt??0)+1}
 // ------------- Telephotograph from the last network, reference with eight unaltered images ----------
@@ -415,7 +497,6 @@ function fange(fern=null){
  const g=new T.BufferGeometry();for(const[k,v,d]of[['position',p,3],['normal',n,3],['tint',t,3],['ebene',e,4],['zaehlung',zz,2]])g.setAttribute(k,new T.BufferAttribute(new Float32Array(v),d));g.setIndex(I);g.computeBoundingSphere();if(fernO){fernO.geometry.dispose();fernO.geometry=g}else{fernO=new T.Mesh(g,m.fernbild);fernO.renderOrder=3;fernO.userData.surface='fern';insel.add(fernO)}FERN.fuss.value.set(X,Y,Z);baum.fern={breite:w,unten:u,oben:o,aufnahmeabstand:FERNAB,augenhoehe:AUGE,tiefe:FERN.tiefe.value,ansichten:anzahl,...(anzahl===8?{}:{spalten,zeilen:zeilenzahl,bildhoehe:ZELLE,...(FERN.blattwert.value?{blattwert:1}:{})}),krone:FERN.krone.value.toArray(),radius:FERN.radius.value.toArray(),dichte:FERN.dichte.value}}
 let laubjetzt='ei0',fest3=null,fremdblatt=null
 const txt=n=>round(n).toLocaleString('en-US')
-// Comparison numbers of the old tree belong to the template; without it, the column remains empty
 const anfrage=new URLSearchParams(location.search),start=anfrage.get('vorlage')??window.STARTVORLAGE
 let art=Object.hasOwn(VORLAGEN,start)?start:'riese',nummer=Number(anfrage.get('nr')),bearbeitet=false,gesperrt=false
 if(!gueltigeNummer(nummer))nummer=0
@@ -424,18 +505,19 @@ let phase=bekanntePhase(art,anfrage.get('phase'))
 plan=vorlage(art,nummer,phase)
 if([.024,.036,.048].includes(+anfrage.get('feinheit')))plan.feinheit=+anfrage.get('feinheit')
 const wald=waldansicht(cv,()=>{letzt='';if(baum?.fern)tafel()})
-function tafel(){const S=baum.t,ALT=VORLAGEN[art]?.alt,R=FERN.stetig.value?BILD1:WEG;let z='';for(let l=0;l<5;l++)z+=`<tr data-l="${l}"><td>${NAME[l]}</td><td>${l<4?(l?VON[l]:0).toLocaleString('en-US')+'–'+GRENZEN[l].toLocaleString('en-US'):GRENZEN[3].toLocaleString('en-US')+'–'+R.toLocaleString('en-US')} m</td><td>${txt(S[l])}</td><td>${ALT?txt(ALT[l]):'–'}</td></tr>`
- const mittel=t=>{let s=0,g=0;for(let d=2;d<70;d+=.1){let l=0;while(l<4&&d>=GRENZEN[l])l++;s+=d*t(d,l);g+=d}return s/g},a=ALT?mittel(d=>d<6.3?ALT[0]:d<24.8?ALT[1]:d<39.5?ALT[3]:ALT[4]):0,n=mittel((d,l)=>(d<R?S[l]:0)+(d>BILD0-FernSkala?(FERN.stetig.value&&d<R?2:8):0)),q=round((n/a-1)*100)
- $('#tafel tbody').innerHTML=z+`<tr data-l="5"><td>Impostor</td><td>from ${R.toLocaleString('en-US')} m</td><td>8</td><td>Line art</td></tr><tr class="summe"><td colspan="2">Forest average up to 70 m</td><td>${txt(n)}</td><td>${a?txt(a):'–'}</td></tr>`
- $('#fazit').textContent=!a?'No comparable game data for this template.':`On average, ${Math.abs(q)} % ${q<0?'fewer':'more'} triangles than the previous model.`
- $('#ferne').textContent=baum.fern.ansichten
- const k=FERN.kuppel
- $('#speicher').textContent='144 directions · '+k.format+' · '+(k.bytes/1048576).toLocaleString('en-US',{maximumFractionDigits:2})+' MiB'
- wald.tabelle()
+function tafel(){
+ const levels=canopies.current?.masse.levels.map(l=>l[0]/3)??baum.t
+ const far=FERN.stetig.value?BILD1:WEG
+ const rows=Array.from(levels).slice(0,5).map((count,i)=>{
+   const a=i?GRENZEN[i-1]:0,b=i<4?GRENZEN[i]:far
+   return `<tr data-l="${i}"><td>${NAME[i]}</td><td>${a.toLocaleString('en-US')}–${b.toLocaleString('en-US')} m</td><td>${txt(count)}</td></tr>`
+ })
+ $('#tafel tbody').innerHTML=rows.join('')+`<tr data-l="5"><td>Impostor</td><td>from ${far.toLocaleString('en-US')} m</td><td>8</td></tr>`
+ $('#fazit').textContent='Distances include the blend to the next level.'
+ wald.tabelle(canopies.current?.canopy)
+ letzt=''
 }
-function melde(){zuletztGebaut=zustand();tafel()
- if(!baum.zahl)return sage(`Opened in ${baum.zeit.toFixed(1)} s`)
- sage(`Ready in ${baum.zeit.toFixed(1)} s · ${beschreibung(baum.zahl,plan)}`)}
+function melde(){zuletztGebaut=zustand();tafel();sage('')}
 let D0=2
 let D1=130
 const reg=$('#weit')
@@ -449,12 +531,32 @@ function windweite(){
  return min(1000,max(130,Math.ceil(1.12*b*f/pixel/10)*10))
 }
 reg.oninput=()=>abstand(D0*(D1/D0)**(reg.value/1000))
+const triangleCount=$('#triangle-count')
+let lastTriangles
+function showDistance(distance,level,impostor,triangles){
+ // The submitted plant ranges can change even when displayed metres
+ // stay the same, especially during the Hybrid shoot handoff.
+ if(triangles!==lastTriangles){
+   triangleCount.textContent=txt(triangles)
+   lastTriangles=triangles
+ }
+ const value=distance<10?distance.toFixed(distance<1?2:1):round(distance)
+ const key=[level,impostor,value].join('|')
+ if(key===letzt)return
+ letzt=key
+ $('#m').textContent=value+' m'
+ document.querySelectorAll('#tafel tr[data-l]').forEach(row=>{
+   const index=Number(row.dataset.l)
+   row.classList.toggle('jetzt',index===level||(impostor&&index===5))
+ })
+}
 let letzt='',letzteZeit=0;const nurdrei=new Map()
 function ordne(){r?.setSize(cv.clientWidth,cv.clientHeight,false);kam.aspect=cv.clientWidth/max(1,cv.clientHeight);kam.updateProjectionMatrix()}
 addEventListener('resize',ordne)
 let rioPause=false
 addEventListener('message',e=>{if(e.source===parent&&e.data?.rio==='pause')rioPause=!!e.data.value})
 function lauf(z){requestAnimationFrame(lauf);if(!steht||rioPause)return;const dt=min(.05,(z-letzteZeit)/1000);letzteZeit=z;if(!pruef.halt)U.t.value+=dt
+ flight.tick(dt,Y)
  fliege(dt)
  const objektiv=fahre(dt)
  // Build the second dome only at the first comparison.
@@ -464,10 +566,10 @@ function lauf(z){requestAnimationFrame(lauf);if(!steht||rioPause)return;const dt
    FERN.kuppel.wasser(wasserspiegel(plan,M,baum.fern.oben))
  }
  const d3=kam.position.distanceTo(st.target)
- D1=windweite()
+ D1=max(windweite(),(canopies.current?.canopy.bands[4][1]??0)+20)
  // Keep an eye on the simulation until the user zooms back.
  st.maxDistance=max(D1+10,min(1050,d3))
- st.maxPolarAngle=Math.acos(max(-1,min(1,(.35*min(1,M)-(st.target.y-Y))/d3)));st.update();const d=weg();FERN.kuppel.abstand.value=d;reg.value=1000*log(max(D0,min(D1,d))/D0)/log(D1/D0)
+ st.maxPolarAngle=Math.acos(max(-1,min(1,(.35*min(1,M)-(st.target.y-Y))/d3)));if(!flight.active)st.update();const d=weg();FERN.kuppel.abstand.value=d;reg.value=1000*log(max(D0,min(D1,d))/D0)/log(D1/D0)
  // Reserve the fine depth resolution for the lower edge of the leaf.
  // Outside the plant, the close limit can grow at a distance.
  if(baum?.fern&&(wald.aktiv||FERN.kuppel.grenzeLaub.value>-1e5)){
@@ -482,16 +584,8 @@ function lauf(z){requestAnimationFrame(lauf);if(!steht||rioPause)return;const dt
   const festwert=pruef.bild?5:pruef.l??fest
   const stand=wald.bild(kam,X,Y,Z,U.t.value,festwert,pruef.w??0,d>7&&!!pruef.mass,netzan)
   if(stand){
-   const {stufe:l,gleiten:w,fernanteil:im,dreiecke:k}=stand
-   const t=stand.wedelnetz?(im>0?'Frond mesh → impostor '+round(im*100)+' %':'Wind · frond mesh'):im>=1&&stand.wedelanteil>0?'Individual fronds in impostor '+round(100*stand.wedelanteil)+' %':im>=1&&wald.meta.bytesKontur?(stand.konturanteil>0?'Silhouette '+round(100*stand.konturanteil)+' %':'Image atlas'):festwert!=null?'locked':im>=1?'144 views':im>0?'Impostor '+max(1,min(99,round(100*im)))+' %':w>.005?'blending, '+min(99,round(100*w))+' %':'stable'
-   const s=[l,k,t,d.toFixed(2)].join('|')
-   if(s!==letzt){
-    letzt=s
-    $('#jetzt b').textContent=txt(k)+' Triangles'
-    $('#jetzt span').textContent=(l===5?'F':l)+' · '+NAME[l]+' · '+t
-    $('#m').textContent=(d<10?d.toFixed(d<1?2:1):round(d))+' m'
-    document.querySelectorAll('#tafel tr[data-l]').forEach(e=>e.classList.toggle('jetzt',+e.dataset.l===l||im>0&&+e.dataset.l===5))
-   }
+   canopies.frame(stand)
+   showDistance(d,stand.stufe,stand.fernanteil>0,stand.dreiecke)
    window.bilder=(window.bilder??0)+1
    return
   }
@@ -536,7 +630,7 @@ function lauf(z){requestAnimationFrame(lauf);if(!steht||rioPause)return;const dt
    fernO.material=glBlende??=[m.fernbild,m.kuppel]
   }
  }
- if(baum)k=(netzda?baum.t[l]:0)+(bildda?(netzda&&FERN.stetig.value?2:8):0);const im=nurbild?1:fest!=null||pruef.l!=null?0:sm(BILD0,BILD1,d);FERN.schattenAus.value=0;if(im>=1)l=5
+ if(baum)k=(netzda?baum.t[l]:0)+(bildda&&fernO?fernO.geometry.drawRange.count/3:0);const im=nurbild?1:fest!=null||pruef.l!=null?0:sm(BILD0,BILD1,d);FERN.schattenAus.value=0;if(im>=1)l=5
  // The last deciduous stage with all shoots is sufficient for the scattered light.
  // The sun sees the same leaves regardless of the position of the
  // Your wind movement continues with the current time.
@@ -572,7 +666,7 @@ function lauf(z){requestAnimationFrame(lauf);if(!steht||rioPause)return;const dt
  for(const[o,q]of nurdrei)if(!o.parent){sz.remove(q);nurdrei.delete(o)}
  r.render(sz,kam)
  U.wind.value=wind
- const s=`${fest}|${NAME[l]}|${txt(k)}|${w>0&&w<1?`blending, ${round(w*100)} %`:'steht'}|${im}|${netzda}|${d.toFixed(1)}`;if(s!==letzt){letzt=s;$('#jetzt b').textContent=`${txt(k)} Triangles`;$('#jetzt span').textContent=`${NAME[l]}, ${fest!=null?'locked':l===5?(netzda?'impostor, fading out mesh':'view-aligned impostor'):im>0?`blending to impostor, ${round(im*100)} %`:w>0&&w<1?`blending to next LOD, ${round(w*100)} %`:'stable'}`;$('#m').textContent=(d<10?d.toFixed(d<1?2:1):round(d))+' m';document.querySelectorAll('#tafel tr[data-l]').forEach(e=>e.classList.toggle('jetzt',+e.dataset.l===l))}
+ showDistance(d,l,false,k)
  window.bilder=(window.bilder??0)+1}
 // ---------- Regler ----------
 const zahl=(v,s)=>(v??1).toLocaleString('en-US',{maximumFractionDigits:s<.01?3:s<.1?2:1}),leer=riese();let verlauf=[],pause
@@ -592,7 +686,8 @@ function anzeige(){
   w.value=phase
  }
  $('#nr').value=nummer
- $('#standart').textContent=bearbeitet?'Custom edit':nummer?'Variant '+nummer:'Base model'
+ $('#standart').textContent=bearbeitet?'Custom shape':nummer?'Variant '+nummer:'Base model'
+ $('#standard').hidden=!bearbeitet&&!nummer
  for(const k of ['#nr','#varlesen','#geschwister','#standard'])$(k).disabled=!v
  $('#budget').max=plan.stufen?.[0]??60000
  $('#budget').min=min(20000,plan.stufen?.[0]??20000)
@@ -610,6 +705,7 @@ function sperre(wert){
  $('#fortschritt').classList.toggle('an',wert)
  $('#fahrt').disabled=wert;flugknopf.disabled=wert;neigung.disabled=wert
  if(wert){fahrtEnde();$('#fortschritt').removeAttribute('value')}
+ else if($('#stand').textContent&&!$('#stand').classList.contains('fehler'))sage($('#stand').textContent)
  a.setAttribute('aria-busy',String(wert))
 }
 function geaendert(){bearbeitet=true;anzeige()}
@@ -641,24 +737,35 @@ $('#standard').onclick=()=>nimm(art,0,phase)
 $('#varlesen').onclick=()=>nimm(art,$('#nr').valueAsNumber,phase)
 $('#nr').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#varlesen').click()}}
 $('#vorlage').innerHTML='<option disabled hidden value="">Custom design</option>'+auswahl();$('#vorlage').value=art;$('#vorlage').onchange=e=>nimm(e.target.value)
-$('#anfang').onclick=()=>nimm('riese')
 $('#zurueck').onclick=()=>{const v=verlauf.pop();if(v){({plan,art,nummer,bearbeitet,phase}=JSON.parse(v));regler();wachse()}$('#zurueck').disabled=!verlauf.length}
 $('#feinheit').onchange=e=>{merk();plan.feinheit=+e.target.value;wachse()}
 $('#budget').oninput=e=>$('#budgetwert').textContent=txt(+e.target.value);$('#budget').onchange=e=>{merk();plan.dreiecke=+e.target.value;geaendert();wachse()}
-$('#kopieren').onclick=async()=>{const t=JSON.stringify(toEnglish(plan));$('#planfeld').value=t;$('#planfeld').select();try{await navigator.clipboard.writeText(t);sage('Blueprint copied')}catch{sage('Blueprint selected. Copy the text from the field.')}}
+$('#kopieren').onclick=async()=>{const t=JSON.stringify({...toEnglish(plan),canopy:canopies.snapshot()});$('#planfeld').value=t;$('#planfeld').select();try{await navigator.clipboard.writeText(t);sage('Blueprint copied')}catch{sage('Blueprint selected. Copy the text from the field.')}}
 // ---------- Tree as file ---------
 async function lesebild(z){const w=8*ZELLE,h=ZELLE,d=await r.readRenderTargetPixelsAsync(z,0,0,w,h),a=new Uint8Array(d.buffer,d.byteOffset,d.byteLength),q=new Uint8Array(4*w*h),zeile=a.length>=4*w*h?a.length/h|0:4*w,um=!r.backend.isWebGPUBackend;for(let y=0;y<h;y++)q.set(a.subarray((um?h-1-y:y)*zeile,(um?h-1-y:y)*zeile+4*w),y*4*w);return png(q,w,h)}
-async function datei(){const netze=baum.teile.map(({o,l})=>{const A=o.geometry.attributes.position.data.array.slice();for(let i=0;i<A.length;i+=BREIT){A[i]-=X;A[i+1]-=Y;A[i+2]-=Z}return{m:o.userData.surface,l,A,I:o.geometry.index.array}})
+async function datei(){
+ const model=canopies.current
+ if(model){
+   const {blatt,vor}=await blattbilder(model.blatt)
+   const wind=wald.gpu?.wind,settings=canopies.snapshot()
+   return schreibe({netze:model.netze,canopySource:model.source,rig:$('#windhaut').checked?wind?.rig:undefined,
+     form:new Uint8Array(fest3),bilder:{vorschau:vor,blattbild:blatt},name:VORLAGEN[art]?.name??'Tree',
+     angaben:{canopy:settings,wind:wind?.speichern()??undefined,vorlage:art,variante:nummer,phase,bearbeitet,bauplan:model.plan,
+       abstaende:settings.bands.slice(0,4).map(b=>b[1]),gleiten:settings.bands.map(b=>b[0]),dreiecke:[...model.masse.levels.map(l=>l[0]/3),2],wald:canopyFormat(settings.bands),
+       fernbild:{ab:settings.bands[4][1],mischung:settings.bands[4],kuppel:{quelle:'Mesh 4',ringe:RINGE,ansichten:144}},
+       formbild:{massstab:M,groesse:[112,128,112],hoehe:[-.3,6.6],halbeBreite:'1.5+2.65*exp(-max(y,0)/0.75)',streckung:streckung(model.plan)}}})
+ }
+ const netze=baum.teile.map(({o,l})=>{const A=o.geometry.attributes.position.data.array.slice();for(let i=0;i<A.length;i+=BREIT){A[i]-=X;A[i+1]-=Y;A[i+2]-=Z}return{m:o.userData.surface,l,A,I:o.geometry.index.array}})
  const {blatt,vor}=await blattbilder(globalThis.LAUBTEX.image)
  return schreibe({netze,rig:$('#windhaut').checked?wald.gpu?.wind?.rig:undefined,form:new Uint8Array(fest3),bilder:{vorschau:vor,blattbild:blatt,fern_farbe:await lesebild(zielF),fern_richtung:await lesebild(zielN)},name:VORLAGEN[art]?.name??'Tree',angaben:{wind:wald.gpu?.wind?.speichern()??undefined,vorlage:art,variante:nummer,...(phase?{phase}:{}),bearbeitet,bauplan:plan,abstaende:GRENZEN,gleiten:VON,dreiecke:[...baum.t,8],wald:waldformat,fernbild:{...baum.fern,kuppel:{quelle:'Mesh 4',ringe:RINGE,zellgroesse:FERN.kuppel.pixel,ansichten:FERN.kuppel.anzahl},ab:stetig(plan)?BILD1:WEG,...(stetig(plan)?{mischung:[BILD0,BILD1],winkelfolge:'Adjacent views'}:{})},formbild:{...(M!==1?{massstab:M}:{}),groesse:[112,128,112],hoehe:[-.3,6.6],halbeBreite:'1.5+2.65*exp(-max(y,0)/0.75)',streckung:streckung(plan)}}})}
 const kennung=()=>{let h=0;for(const c of JSON.stringify(plan))h=h*31+c.charCodeAt(0)|0;return(h>>>0).toString(36).slice(0,5)}
-$('#speichern').onclick=async e=>{const b=e.target;if(!baum||gesperrt)return;b.disabled=true;sperre(true);sage('Packing file…');try{const d=await datei(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d],{type:'model/gltf-binary'}));a.download=`Plant-${(VORLAGEN[art]?.name??'custom').replace(/[^a-zA-Z0-9]+/g,'-')}${phase?'-juvenile':''}-${nummer}-${kennung()}.glb`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);sage(`${a.download} saved, ${(d.length/1e6).toFixed(1)} MB`)}catch(x){console.error(x);sage('Unable to save file. '+x.message,true)}b.disabled=false;sperre(false)}
+$('#speichern').onclick=async e=>{const b=e.target;if(!baum||gesperrt)return;b.disabled=true;sperre(true);sage('Saving model…');try{const d=await datei(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d],{type:'model/gltf-binary'}));a.download=`Plant-${(VORLAGEN[art]?.name??'custom').replace(/[^a-zA-Z0-9]+/g,'-')}${phase?'-juvenile':''}-${nummer}-${kennung()}.glb`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);sage('Model saved')}catch(x){console.error(x);sage('Unable to save file. '+x.message,true)}b.disabled=false;sperre(false)}
 async function oeffne(roh,eintrag=true){const t0=performance.now(),D=await lies(roh)
  if(eintrag)merk();const n=riese(),q=D.angaben.bauplan;for(const k in n)if(typeof n[k]==='object')Object.assign(n[k],q[k]);else n[k]=q[k]??n[k];if(Array.isArray(q.stufen))n.stufen=q.stufen.slice()
  art=Object.hasOwn(VORLAGEN,D.angaben.vorlage)?D.angaben.vorlage:''
  phase=bekanntePhase(art,D.angaben.phase)
  nummer=gueltigeNummer(D.angaben.variante)?D.angaben.variante:0;bearbeitet=D.angaben.bearbeitet??!art
- $('#vorlage').value=art;plan=n;regler();const bb=D.bild('blattbild');fremdblatt=bb?await createImageBitmap(new Blob([bb],{type:'image/png'}),{premultiplyAlpha:'none'}):null;holz=null;aktivesHolz=await holzmaterial(plan)
+ $('#vorlage').value=art;plan=n;regler();const bb=D.canopySource?.blatt??D.bild('blattbild');fremdblatt=bb?await createImageBitmap(new Blob([bb],{type:'image/png'}),{premultiplyAlpha:'none'}):null;holz=null;aktivesHolz=await holzmaterial(plan)
  const h=D.angaben.fernbild?.bildhoehe??320
  if(![320,384,448,512].includes(h))throw Error('Unknown impostor resolution')
  const fern=stetig(plan)?await Promise.all(['fern_farbe','fern_richtung'].map(k=>fernwerte(D.bild(k),8*h,h,!r.backend.isWebGPUBackend))):null
@@ -667,7 +774,7 @@ async function oeffne(roh,eintrag=true){const t0=performance.now(),D=await lies(
   if(![8,16,32].includes(n))throw Error('Unknown impostor layout')
   fern.anzahl=n;fern.hoehe=h;fern.blattwert=D.angaben.fernbild?.blattwert===1?1:0
  }
- await zeige(D.netze,D.form,plan,D.angaben.formbild?.streckung??1,fern?.every(Boolean)?fern:null,D.angaben.wind);baum.zeit=(performance.now()-t0)/1000;baum.zahl=null;melde()}
+ await zeige(D.canopySource?.netze??D.netze,D.form,plan,D.angaben.formbild?.streckung??1,fern?.every(Boolean)?fern:null,D.angaben.wind,D.angaben.canopy);baum.zeit=(performance.now()-t0)/1000;baum.zahl=null;melde()}
 $('#oeffnen').onclick=()=>$('#dateifeld').click();$('#dateifeld').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||gesperrt)return;sperre(true);sage('Opening model…');try{await oeffne(await f.arrayBuffer())}catch(x){console.error(x);sage('Unable to open the file. '+x.message,true)}finally{sperre(false)}}
 function ausPlan(q){
  if(!q||typeof q!=='object'||!Object.keys(BAUSTEINE).some(n=>q[n]))throw Error('Missing components.')
@@ -701,7 +808,9 @@ function ausPlan(q){
 }
 $('#laden').onclick=()=>{
  try{
-  const p=ausPlan(fromEnglish(JSON.parse($('#planfeld').value)))
+  const spec=JSON.parse($('#planfeld').value)
+  const p=ausPlan(fromEnglish(spec))
+  incomingCanopy=spec.canopy?restoredCanopy(spec.canopy):null
   merk()
   const passt=(id,n,g)=>{
    if(!Object.hasOwn(VORLAGEN,id))return false
@@ -731,9 +840,9 @@ async function los(){sperre(true);const nav=navigator.gpu?await navigator.gpu.re
  let bp=-1e9;for(let i=2;i<18;i++)for(let j=2;j<18;j++){const x=i*25+12.5,z=j*25+12.5,s=min(sample(path,x,z),9)+min(sample(shore,x,z),25)*.5+min(sample(creek,x,z),9)-Math.abs(hill(x,z)-3);if(s>bp){bp=s;X=x;Z=z}}Y=hill(X,Z);ground.fill(Y)
  r=await createRenderer(cv,{antialias:true,forceWebGL:!nav||/gl/.test(location.hash)});{const dv=r.backend.device;if(dv&&r.backend.isWebGPUBackend){const um=()=>{if(window.__um)return;window.__um=1;location.hash='gl';location.reload()};if(!/nofall/.test(location.hash)){dv.addEventListener('uncapturederror',e=>{console.error(e.error.message);um()});dv.lost.then(i=>i.reason!=='destroyed'&&um())}}}
  wald.start(r.backend.isWebGPUBackend)
- $('#technik').textContent=r.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
+
  r.setPixelRatio(min(devicePixelRatio,1.5));r.setClearColor(0xb9cdd0,1);useAlignedPlantNormals(r.backend.isWebGPUBackend===true);prepareIrradiance();ordne();trees.length=0
- sage('Preparing scene materials…');await new Promise(q=>setTimeout(q,30))
+ sage('Preparing preview…');await new Promise(q=>setTimeout(q,30))
  form3d=new T.Data3DTexture(new Uint8Array(112*128*112*4).fill(127),112,128,112);form3d.format=T.RGBAFormat;form3d.minFilter=form3d.magFilter=T.LinearFilter;form3d.wrapS=form3d.wrapT=form3d.wrapR=T.ClampToEdgeWrapping;form3d.needsUpdate=true
  const F=formF={masse:uniform(1),streck:uniform(1),holen:c=>texture3D(form3d,c).level(0),fuss:uniform(new T.Vector3(X,Y,Z)),an:uniform(1)}
  await FERN.kuppel.initialisiere(r,anfrage.get("bc")!=="0")
@@ -756,6 +865,6 @@ async function los(){sperre(true);const nav=navigator.gpu?await navigator.gpu.re
  window.STARTBILD='';window.fertig=true
  if(baum&&anfrage.has('kuppel'))kuppelStart(max(0,min(90,+anfrage.get('kuppel')||0)),anfrage.get('kuppel')==='flug')
 }
-window.pruef={wald,kuppelStart,hang,himmel,weg,sperrstellen,get phase(){return phase},get nummer(){return nummer},get art(){return art},get gesperrt(){return gesperrt},shader:o=>r.debug.getShaderAsync(sz,kam,o),nimm,VORLAGEN,lauf,datei,oeffne,FERN,U,m:()=>m,st,kam,ort:()=>[X,Y,Z],get plan(){return plan},set plan(p){plan=p;regler()},wachse,stelle,abstand,W,dreh:w=>{const q=bodenweg();kam.position.x=X+cos(w)*q;kam.position.z=Z+sin(w)*q},get baum(){return baum},r:()=>r,alle:async()=>{const o={};for(const t of baum.teile){const k=t.o.material.name;if(o[k]!=null)continue;const c=await r.debug.getShaderAsync(sz,kam,t.o);o[k]=(c.fragmentShader.match(/uniform[^;]*sampler\w*/g)||[]).length+(c.fragmentShader.includes('sampler3D')?' with 3D':'')}return o}}
+window.pruef={canopies,wald,kuppelStart,hang,himmel,weg,sperrstellen,get phase(){return phase},get nummer(){return nummer},get art(){return art},get gesperrt(){return gesperrt},shader:o=>r.debug.getShaderAsync(sz,kam,o),nimm,VORLAGEN,lauf,datei,oeffne,FERN,U,m:()=>m,st,kam,ort:()=>[X,Y,Z],get plan(){return plan},set plan(p){plan=p;regler()},wachse,stelle,abstand,W,dreh:w=>{const q=bodenweg();kam.position.x=X+cos(w)*q;kam.position.z=Z+sin(w)*q},get baum(){return baum},r:()=>r,alle:async()=>{const o={};for(const t of baum.teile){const k=t.o.material.name;if(o[k]!=null)continue;const c=await r.debug.getShaderAsync(sz,kam,t.o);o[k]=(c.fragmentShader.match(/uniform[^;]*sampler\w*/g)||[]).length+(c.fragmentShader.includes('sampler3D')?' with 3D':'')}return o}}
 requestAnimationFrame(lauf);los().catch(e=>{sperre(false);console.error('ERROR '+e.stack);sage('The 3D view could not start. Open the workshop in a current version of Chrome or Edge.',true);window.fertig=true})
 

@@ -34,7 +34,7 @@ for (const [id,v] of Object.entries(VORLAGEN)) {
   }
 }
 for (const file of ['Workshop.html','Modules/Plant.html']) {
-  const page = readFileSync(new URL('../dist/'+file,import.meta.url),'utf8')
+  const page = readFileSync(process.env.RIO_WORKSHOP_DIR ? process.env.RIO_WORKSHOP_DIR+'/'+file : new URL('../dist/'+file,import.meta.url),'utf8')
   assert.match(page, /<html lang="en"/)
   const markup = page.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g,'')
   for (const match of markup.matchAll(/>([^<>]+)<|(?:title|aria-label|alt)="([^"]+)"/g)) check(match[1]??match[2])

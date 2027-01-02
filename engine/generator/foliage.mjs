@@ -28,7 +28,7 @@ export const FORMEN={
  leder:{streulicht:0.041,farbgang:[1.04,1.089,0.266,.094],etagen:10,laenge:.104,l:.957,b:[.576,.62,.472],n:.989,h:.098,ader:[7,1.039,.592,.886,.146,1,.273]},
  herzoval:{streulicht:-0.033,farbgang:[1.036,1.138,0.274,.094],etagen:9,laenge:.104,l:1.375,b:[.723,.658,.577],n:.608,h:.209,ader:[6,.904,.546,.813,.174,1,.285]},
  ei:{streulicht:0.157,farbgang:[1.043,1.071,0.269,.094],laenge:.109,etagen:11,l:1,b:[.44,.52,.33],n:1,h:0,p:0},schmal:{streulicht:0.057,farbgang:[1.024,1.11,0.272,.094],durchlass:.196,streu:.327,l:1.30,b:[.17,.20,.14],n:1.25,h:.35,p:0},gross:{streulicht:0.005,farbgang:[1.032,1.101,0.246,.094],etagen:9,laenge:.111,l:1.55,b:[.58,.66,.48],n:.36,h:.12,p:0},hand:{streulicht:-0.019,farbgang:[1.038,1.09,0.251,.094],etagen:9,laenge:.158,besatzZweig:3,l:1.62,b:[.225,.25,.205],n:.59,h:.13,p:0,finger:true},fieder:{l:1.9,b:[.30,.36,.26],n:.27,h:.18,p:8}}
-export function laubbild(p,H,art='ei',saat=1){const F=FORMEN[art],r=zufall(saat|0),z=(a,b)=>a+(b-a)*r()
+export function laubbild(p,H,art='ei',saat=1,record=null){const F=FORMEN[art],r=zufall(saat|0),z=(a,b)=>a+(b-a)*r()
  if(F?.kraut)return krautbild(p,H,F,saat)
  if(F?.fiedern||F?.faecher)return fiederbild(p,H,F,saat)
  function flaeche(x,y,a,L,B,ton,hell){p.save();p.translate(x,y);p.rotate(a);const dr=z(-.1,.1)*L,roll=(r()-.53)*1.48,pitch=(r()-.5)*1.01,co=cos(a),si=-sin(a),l0=(100+70*ton+22*r())*(.72+.28*hell)
@@ -365,7 +365,14 @@ export function laubbild(p,H,art='ei',saat=1){const F=FORMEN[art],r=zufall(saat|
    p.beginPath();p.moveTo(x-q*d,y+z*d);p.lineTo(u-q*e,v+z*e);p.lineTo(u+q*e,v-z*e);p.lineTo(x+q*d,y-z*d);p.closePath();p.fill();p.stroke()
   }
   laub.sort((a,b)=>a.gewicht-b.gewicht)
-  for(const {x,y,w,L,hell,h} of laub)blatt(x,y,w,L,breit,hell,h)
+  // Individual blades use the same painter and seed sequence as whole sprays.
+  for(const {x,y,w,L,hell,h} of laub){
+   const original=p
+   if(record)p=record(k,x+H/2,y+H-6,w,L,breit,x,y)
+   blatt(x,y,w,L,breit,hell,h)
+   if(record)p.restore()
+   p=original
+  }
   p.restore()
  }
  p.save();p.lineJoin='round';zweig(0,0,0);zweig(H,0,1);zweig(0,H,2);p.restore()}

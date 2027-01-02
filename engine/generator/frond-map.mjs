@@ -68,11 +68,12 @@ function paralleladern(p,punkt,s,B,h,farbe,schlitz,stimmung){
 }
 // All inclinations, including the darker back folds, are
 // The tip ends in its own field.
-function fieder(p,x,y,d,L,B,h,bieg,zug,einriss,z,seite){
+function fieder(p,x,y,d,L,B,h,bieg,zug,einriss,z,seite,layout){
  const schraeg=z(-.294,.317),hang=z(-.373,.269)
  const zunge=einriss?round(z(.74,1.42)*einriss):1
  const schnitte=einriss?Array.from({length:zunge},()=>z(.621,.918)):[],a=z(.588,1.323)
  const achse=t=>[x+d*L*t,y+zug*t+bieg*sin(t*PI)*(.67+.33*t)]
+ if(layout)layout.push({axis:achse,side:d,half:B,tint:h,split:einriss||0,jitter:a,terminal:false})
  const breite=t=>einriss?(.136+.864*Math.pow(t,.721))*(.942+.058*sin(21*t)):Math.pow(max(0,sin(PI*Math.pow(t,.748))),.738)*(1.054-.234*t)
  const punkt=(t,b)=>{
   const [u,v]=achse(t),er=b*breite(t)
@@ -83,11 +84,11 @@ function fieder(p,x,y,d,L,B,h,bieg,zug,einriss,z,seite){
  const spiegel=einriss?.71:.55
  const start=achse(0),ende=achse(1)
  for(const s of [-1,1]){
-  const g=p.createLinearGradient(...start,...ende)
-  g.addColorStop(0,rgb(.729*h+10*s,s*.51))
-  g.addColorStop(.33,rgb(.958*h+13*s,s*.37,.4))
-  g.addColorStop(.79,rgb(1.051*h+16*s,s*spiegel,.7))
-  g.addColorStop(1,rgb(.955*h+14*s,s*.71,.86))
+  const g=p?.createLinearGradient(...start,...ende)
+  g?.addColorStop(0,rgb(.729*h+10*s,s*.51))
+  g?.addColorStop(.33,rgb(.958*h+13*s,s*.37,.4))
+  g?.addColorStop(.79,rgb(1.051*h+16*s,s*spiegel,.7))
+  g?.addColorStop(1,rgb(.955*h+14*s,s*.71,.86))
   const kanten=B>.028?26:15
   const P=Array.from({length:kanten+1},(_,j)=>punkt(j/kanten,s))
   if(einriss){
@@ -99,11 +100,12 @@ function fieder(p,x,y,d,L,B,h,bieg,zug,einriss,z,seite){
    }
   }
   for(let i=14;i>=0;i--)P.push(achse(i/14))
+  if(!p)continue
   farbflaeche(p,P,g)
   if(B>.009)paralleladern(p,punkt,s,B,h,rgb,einriss,a) }
- strich(p,Array.from({length:14},(_,j)=>achse(.948*j/13)),min(.0027,max(.00077,B*.047*a)),rgb(h*1.216,.012,.2))
+ if(p)strich(p,Array.from({length:14},(_,j)=>achse(.948*j/13)),min(.0027,max(.00077,B*.047*a)),rgb(h*1.216,.012,.2))
 }
-function plume(p,F,z,k){
+function plume(p,F,z,k,layout){
  const N=F.fiedern+round(z(-.095,.095)*F.fiedern),D=.832/N,lage=F.lagen>1&&k===1
  const roll=z(-.12,.12)
  for(let s of [-1,1]){
@@ -119,15 +121,17 @@ function plume(p,F,z,k){
    const h=z(124,172)*takt*(lage?.941:1.04)
    const zug=F.bogen*(.43+.75*v)+.069*v**3+winkel+.014*s+z(-.013,.018)
    const biege=z(-.032,.029)+roll*s*.17
-   fieder(p,.5,y,s,min(.485,L),b,h,biege,min(zug,.982-y),F.riss,z,s)
+   fieder(p,.5,y,s,min(.485,L),b,h,biege,min(zug,.982-y),F.riss,z,s,layout)
   }
   // A final pair lies close to the spear slightly inclined from the axis.
-  fieder(p,.5,F.endpaar?.754:.801,s,F.endpaar?z(.116,.194):z(.025,.092),max(.007,D*(F.endpaar?.358:.51)),z(148,185),.014,F.endpaar?.231:.193,0,z,s)
+  fieder(p,.5,F.endpaar?.754:.801,s,F.endpaar?z(.116,.194):z(.025,.092),max(.007,D*(F.endpaar?.358:.51)),z(148,185),.014,F.endpaar?.231:.193,0,z,s,layout)
+  if(layout)layout.at(-1).terminal=true
  }
+ if(!p)return
  farbflaeche(p,[[.487,0],[.513,0],[.502,.786],[.5,.996],[.498,.77]],ton(137,-.21,.06))
  farbflaeche(p,[[.495,0],[.502,0],[.5,.992]],ton(182,.23,.06))
 }
-function hand(p,F,z,k){
+function hand(p,F,z,k,layout){
  const N=F.faecher+round(z(-5,5)),schritt=.982/N
  for(let j=0;j<N;j++){
   const u=.009+schritt*j,v=1-abs(2*u-1),basis=z(.262,.625)+v*.118
@@ -135,6 +139,8 @@ function hand(p,F,z,k){
   const hell=z(121,169)+12*v,knick=z(.61,.86),e=z(.084,.316)
   const x=t=>u+schritt*(.5+falte*t+.054*sin(t*8+k)+.113*sin(u*34+k)*t**3)+.008*(sin(t*3+k)-sin(k))
   const mitte=t=>[x(t),t*hoehe]
+  if(layout)layout.push({fan:true,axis:mitte,half:schritt*.5,join:basis,width:breite,tint:hell,jitter:knick})
+  if(!p)continue
   for(const s of [-1,1]){
    const rand=t=>[x(t)+schritt*s*.5*(t<basis?1.073:breite*(1-.947*((t-basis)/(1-basis))**6)),t*hoehe]
    const f=p.createLinearGradient(0,.01,0,hoehe)
@@ -182,9 +188,25 @@ function traube(p,z){
   p.fillStyle=f;p.beginPath();p.arc(x,y,r,0,2*PI);p.fill()
  }
 }
+function frondStream(saat,k){
+ const r=zufall((saat^Math.imul(186271,k+1))|0)
+ return (a,b)=>a+r()*(b-a)
+}
+// Replay the atlas drawing sequence without a canvas. In particular all
+// split-tip draws run here too, keeping the following attachment points exact.
+export function frondLayout(F,saat){
+ return [0,1,2].map(k=>{
+  const layout=[]
+  ;(F.faecher?hand:plume)(null,F,frondStream(saat,k),k,layout)
+  return layout
+ })
+}
+export function paintPinna(p,split,seed){
+ fieder(p,0,0,1,1,.08,149,0,0,split,frondStream(seed,0),1)
+}
 export function fiederbild(p,H,F,saat){
  for(let k=0;k<4;k++){
-  const r=zufall((saat^Math.imul(186271,k+1))|0),z=(a,b)=>a+r()*(b-a)
+  const z=frondStream(saat,k)
   p.save();p.translate(k%2*H,floor(k/2)*H)
   p.clearRect(0,0,H,H)
   p.beginPath();p.rect(0,0,H,H);p.clip()

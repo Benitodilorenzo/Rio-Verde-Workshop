@@ -1,7 +1,6 @@
 // Orchestration for workshop and standalone browser module. Per call
 // a separate worker pool, re-used in the workshop about all changes.
 import {massstab} from './scale.mjs'
-import {streckung} from './pack.mjs'
 const {min,max,round}=Math
 const b64=s=>Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),x=>x.charCodeAt(0))
 export const stetig=p=>p.stamm.haltung==='stabil'||massstab(p)!==1||!!p.stufen||p.bewuchs.sicht==='bleibend'||p.stamm.haltung==='frueh'
@@ -62,11 +61,16 @@ const auftrag=(nach,tr)=>new Promise((ja,nein)=>{schlange.push({nr:++lfd,nach,ja
   }
   if(holz?.text!==g.text){neu=true;meldung(6,'Shaping wood…');await bereit(kerne);const n=kerne*2;let da=0;const teile=await Promise.all(Array.from({length:n},(_,k)=>auftrag({was:'teil',text:g.text,k,n}).then(b=>{meldung(6+round(++da/n*56),`Shaping wood… ${round(da/n*100)} %`);return b})))
    meldung(65,'Building detail levels…');holz={text:g.text,...await auftrag({was:'fertig',text:g.text,teile},teile)}}
-  meldung(83,'Growing foliage and vines…');const zusammen=stetig(p);[S,K]=await Promise.all([zusammen?[]:auftrag({was:'stamm',stufen:holz.stufen,moos:p.bewuchs.moos,streck:streckung(p)}),auftrag({was:'kleid',plan:p,haut:holz.haut,stufen:zusammen?holz.stufen:null})])
+  meldung(83,'Growing foliage and vines…')
+  K=await auftrag({was:'kleid',plan:p,haut:holz.haut,stufen:holz.stufen,separate:!stetig(p)})
+  S=[]
   }
   meldung(94)
   if(p.stufen){
    const gesamt=p.stufen.map((ziel,l)=>K.netze.filter(n=>n.l===l).reduce((a,t)=>a+t.t,0))
+   // The template budget covers the underlying scaffold. Only the near
+   // surface has a bounded extra allowance, charged at its net cost.
+   if(K.nearWood)gesamt[0]-=K.nearWood.added-K.nearWood.saved
    if(gesamt.some((v,l)=>v+(l===4?2:0)>Math.round(p.stufen[l]*p.dreiecke/p.stufen[0])))throw Error('A detail level exceeds the triangle budget. Reduce the settings.')
   }
 

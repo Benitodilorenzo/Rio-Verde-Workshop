@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const out = join(root, 'dist')
+const out = process.env.RIO_WORKSHOP_DIR || join(root, 'dist')
 const models = JSON.parse(readFileSync(join(root, 'runtime/models.json'), 'utf8'))
 const ids = models.map(model => model.id)
 assert.equal(ids.length, 32, 'Check initial collection')

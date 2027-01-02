@@ -27,7 +27,12 @@ async function prepare({modell,blatt,rinde,brief}){
  const leaf=encode(new Uint8Array(await (await new Promise(ok=>c.toBlob(ok,'image/png'))).arrayBuffer()))
  const bark=rinde?await gzip(new Uint8Array(await new Blob([rinde.farbe,rinde.relief]).arrayBuffer())):null
  const texel=rinde?Math.round(Math.sqrt(rinde.farbe.byteLength/4)):1024
- const meta={...masse,trieb:p.stamm.trieb??null,aufbau:p.stamm.aufbau??null,breite:rinde?.breite??1,texel,relief:p.stamm.relief??1,moos:p.bewuchs.moos??0,fern:brief.fern,w}
+ const canopy=modell.canopy?{...modell.canopy,wood:modell.controls.wood,grouped:modell.controls.grouped}:undefined
+ if(canopy?.mode==='hybrid'){
+   canopy.soft=true
+   canopy.schedule=modell.controls.schedule
+ }
+ const meta={...masse,canopy,trieb:p.stamm.trieb??null,aufbau:p.stamm.aufbau??null,breite:rinde?.breite??1,texel,relief:p.stamm.relief??1,moos:p.bewuchs.moos??0,fern:brief.fern,w}
  if(!masse.levels?.every(([n])=>n>0)||!Number.isFinite(meta.rad+meta.h+meta.fern))throw Error('Invalid detail levels or dimensions in model.')
  const rig=p.stamm.trieb==='staude'?null:windskelett(p)
  let wind=null

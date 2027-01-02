@@ -137,7 +137,7 @@ fn wBild(o:RasterView,dx:vec3f,dy:vec3f)->FarPix{
      if(V<0.||U+V>1.){continue;}
      let dist=dot(cross(e1,e2),r)/det;
      if(!(dist<t&&dist> -1.)){continue;}
-     let adr=15u*(ids+vec3u(h.x));let art=punkte[adr.x+3u]>>24u;
+     let adr=15u*(ids+vec3u(h.x));let art=surfaceKind(adr.x);
      if(art==2u){
         let e0=blattUV(adr.x);let f1=blattUV(adr.y)-e0;let f2=blattUV(adr.z)-e0;
         let qx=vec2f(dot(I,dx),dot(J,dx))*((1.+dist)/det);
@@ -166,7 +166,7 @@ fn wBild(o:RasterView,dx:vec3f,dy:vec3f)->FarPix{
  let off=base+6u*h.z;
  p.n=mat3x3f(wNorm(idx.x,u,h.x,off),wNorm(idx.y,u,h.x,off),wNorm(idx.z,u,h.x,off))*bary;
  p.uv=mat3x2f(blattUV(a),blattUV(b),blattUV(c))*bary;
- p.moos=dot(vec3f(unpack4x8unorm(punkte[a+14]).b,unpack4x8unorm(punkte[b+14]).b,unpack4x8unorm(punkte[c+14]).b),bary)*2.-1.;
+ p.moos=dot(vec3f(surfacePatina(a),surfacePatina(b),surfacePatina(c)),bary);
  p.info.w=1.;
  if(!einzel&&p.kind>=2u){p.n=rot(blattneigung(rot(p.n,o.cs.xy),o.eye.w),vec2f(o.cs.x,-o.cs.y));}
  let s=material(p,select(-.51,.05,C.stil.y>0.),true,farbe,dxLocal,dyLocal,tx,ty);

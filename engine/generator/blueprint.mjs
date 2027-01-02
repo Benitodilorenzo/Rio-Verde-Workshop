@@ -13,7 +13,8 @@ import {FAeCHER,faecher,pfeiler,mantel} from './fans.mjs'
 import {KRONEN,leitaeste} from './crown-shapes.mjs'
 import {gemeinsameRinde} from './anchors.mjs'
 import {aufsitzer,anliegend} from './contact.mjs'
-import {freiraum} from './clearance.mjs'
+import {freiraum,resolveOverlaps} from './clearance.mjs'
+import {taperBranches} from './branch-taper.mjs'
 import {platten,schirm,verteilung,holzrahmen} from './habit.mjs'
 import {RINDEN} from './bark-profiles.mjs'
 import {Fuss,zufall,richtungen} from './shapes.mjs'
@@ -85,6 +86,8 @@ export function geruest(p,merke){
  if(B.kronendach)freiraum(B,F)
  if(W0.stuetzen){F.r=zufall((W0.saat^0x738cf)|0);pfeiler(B,F,W0)}
  if(W0.mantel){F.r=zufall((W0.saat^0x49171)|0);mantel(F,W0)}
+ taperBranches(F,B)
+ resolveOverlaps(B,F)
  if(F.bodenhalt)narben(F,K)
  return {F,B,budget,saat}
 }

@@ -18,7 +18,8 @@ export function suchbaum(netze){
   for(let i=0;i<I.length;i+=3){
    // The old pipe coat runs around inside. A positive value
    // Also here should denote a distance before the surface.
-   const a=I[i]*3+start,b=I[i+(m==='bark'?2:1)]*3+start,c=I[i+(m==='bark'?1:2)]*3+start
+   const reverse=m==='bark'&&A[I[i]*BREIT+13]!==14
+   const a=I[i]*3+start,b=I[i+(reverse?2:1)]*3+start,c=I[i+(reverse?1:2)]*3+start
    ordnung[k/3]=k;E[k]=a;E[k+1]=b;E[k+2]=c;k+=3
   }
  }
@@ -123,6 +124,17 @@ export function suchbaum(netze){
  }
  f.punkt=()=>kontakt.toArray()
  f.normale=()=>normal.toArray()
+ // Interpolate the actual bark tint and patina at the last contact.
+ // Read exactly the same triangle and winding used for attachment.
+ f.bark=()=>{
+   if(!Number.isFinite(kante))throw Error('Missing wood attachment')
+   const a=E[kante],b=E[kante+1],c=E[kante+2]
+   q.a.fromArray(xyz,a);q.b.fromArray(xyz,b);q.c.fromArray(xyz,c)
+   q.getBarycoord(kontakt,u)
+   const {A,start}=teile.find(g=>a>=g.start&&a<g.start+g.A.length/BREIT*3)
+   const i=(a-start)/3*BREIT,j=(b-start)/3*BREIT,k=(c-start)/3*BREIT
+   return [6,7,8,12].map(h=>u.x*A[i+h]+u.y*A[j+h]+u.z*A[k+h])
+ }
  f.schritt=u=>{setze(u);haken(baum);return f}
  return f
 }

@@ -88,6 +88,12 @@ export function organe(B,platz,holz){
  const ras=new Raster(),r=zufall((k.saat^0x745aa1)|0),z=(a,b)=>a+r()*(b-a)
  const haut=B.oberflaeche,G=B.F.o.gabel
  const halt=B.zweig.teile.filter(t=>t.knoten&&B.N[B.N[t.knoten[0]].e]?.fest).length
+ // Reserve curvature before optional extra facets on spines. Their number,
+ // attachment and minimum profile stay unchanged. One cut through a
+ // persistent triangular tube adds twelve triangles.
+ const bends=B.zweig.teile.reduce((sum,t)=>sum+(t.knoten&&B.N[B.N[t.knoten[0]].e]?.fest
+  ?min(t.e.length-2,max(0,Math.ceil(t.lang/.86)-1)):0),0)
+ const curved=12*bends
  const frei=platz.map((a,l)=>max(0,a-max([448,352,215,146,132][l],halt*(l===4?3:6))-(B.bogenkosten?.[l]??0)-[32,18,24,16,10][l]*(B.nischen?.length??0)))
  if(B.luft){
   haengewurzeln(B,holz,platz,ras)
@@ -132,9 +138,9 @@ export function organe(B,platz,holz){
    // Round profile of large cones. Additional rings preferred in
    // Eye level, without risk of density and without saving on spines.
    if(!exemplare){
-    if(frei[0]-7*n>=14&&y<3.51)auf[0]=[2,7]
-    else if(frei[0]-7*n>=1)auf[0]=[1,8]
-    if(frei[1]-4*n>=1)auf[1]=[1,5]
+    if(frei[0]-7*n-curved>=14&&y<3.51)auf[0]=[2,7]
+    else if(frei[0]-7*n-curved>=1)auf[0]=[1,8]
+    if(frei[1]-4*n-curved*.32>=1)auf[1]=[1,5]
    }
    for(let l=1;l<5;l++)if(!auf[l-1])auf[l]=null
    if(exemplare&&!auf[4])break

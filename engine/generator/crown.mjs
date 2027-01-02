@@ -1,6 +1,7 @@
 // Tree generator, whole tree: pedigree + branch scaffold (melted in the core) + branches + foliage + vegetation.
 // Call: node tree.mjs <Art> <Startnumber> <Output without ending>
 import {eintragen} from './branch-surfaces.mjs'
+import {twigProfile} from './twig-curve.mjs'
 import {Fuss,arten,zufall} from './shapes.mjs'
 const {cos,sin,PI,exp,hypot,atan2,sqrt,cbrt,abs,min,max,floor,round,asin,ceil}=Math,tau=2*PI
 const mix=(a,b,t)=>a+(b-a)*t,sat=x=>x<0?0:x>1?1:x,sm=(a,b,x)=>{x=sat((x-a)/(b-a));return x*x*(3-2*x)}
@@ -21,24 +22,42 @@ export class Netz{constructor(){this.teile=[];this.z=[];this.a=null;this.p=[];th
   const n=P.length,e=new Float64Array(n);e[0]=e[n-1]=1e9;const teil=(a,b,gr)=>{if(b-a<2)return;let m=-1,j=a;const A=[...P[a],R[a]],d=[...P[b],R[b]].map((v,k)=>v-A[k]),dd=d.reduce((s,v)=>s+v*v,0)||1e-9;for(let i=a+1;i<b;i++){const C=[...P[i],R[i]],t=sat(d.reduce((s,v,k)=>s+v*(C[k]-A[k]),0)/dd),w=hypot(...C.map((v,k)=>v-A[k]-d[k]*t));if(w>m){m=w;j=i}}e[j]=min(gr,m);teil(a,j,e[j]);teil(j,b,e[j])};teil(0,n-1,1e9);if(form?.auf)for(let i=1;i<n-1;i++){if(form.auf[i])e[i]*=1.6;e[i]*=1.8-1.35*sm(2.4,5,P[i][1])}
   this.teile.push({art:'rohr',b,br:s+1,s,e,dick:R.reduce((a,b)=>max(a,b),0),lang:l,liane:!!form,rang:streu(b+.37),st:[]})}
  // Distributes a budget to all pipes: keep thick and close rounding, thin first lose rings, then edges, then disappear
- budget(ziel){for(let l=0;l<ziel.length;l++){const wahl=(q,k)=>{if(q.spitz&&l===4)return [[0,q.e.length-1],q.st[3][1].length===4?q.st[3][1]:[0,round(q.s/3),round(2*q.s/3),q.s]];if(q.traegend&&l===ziel.length-1)return [[0,q.e.length-1],[0,round(q.s/3),round(2*q.s/3),q.s]];if(q.haftend&&l<2)k*=l?.278:.315;if(!q.liane)k*=q.halten?.55:2.8;if(!q.traegend&&!q.fest?.[l]&&q.dick*2<.0011*k*(.75+.5*q.rang))return null;const Z=[];q.e.forEach((e,i)=>{if(e>.0011*k||q.fest?.[l]?.has(i))Z.push(i)});const S=[alle(q.s)];if(q.s%2===0&&q.s>=6)S.push(alle(q.s/2).map(i=>2*i));S.push([0,round(q.s/3),round(2*q.s/3),q.s]);let w=S[0];for(const x of S)if(q.dick*(1-cos(PI/(x.length-1)))<(q.liane?.8:.55)*.0011*k)w=x;if(w.length-1>q.s)w=S[0];if(this.gestuetzt&&q.s===8&&w.length===4)w=[0,2,6,8];return[Z,w]}
+ budget(ziel){for(let l=0;l<ziel.length;l++){const wahl=(q,k)=>{if(q.spitz&&l===4)return [[0,q.e.length-1],q.st[3][1].length===4?q.st[3][1]:[0,round(q.s/3),round(2*q.s/3),q.s]];if(q.traegend&&l===ziel.length-1)return [[0,q.e.length-1],[0,round(q.s/3),round(2*q.s/3),q.s]];if(q.haftend&&l<2)k*=l?.278:.315;if(!q.liane)k*=q.halten?.55:2.8
+    // Keep fine laterals in the near canopy before spending the last
+    // triangles on already smooth tubes. The total budget stays fixed.
+    const threshold=.0011*k*(.75+.5*q.rang)*(q.knoten&&l===0 ? .64 : 1)
+    if(!q.traegend&&!q.fest?.[l]&&q.dick*2<threshold)return null
+    const Z=[];q.e.forEach((e,i)=>{if(e>.0011*k||q.fest?.[l]?.has(i))Z.push(i)});const S=[alle(q.s)];if(q.s%2===0&&q.s>=6)S.push(alle(q.s/2).map(i=>2*i));S.push([0,round(q.s/3),round(2*q.s/3),q.s]);let w=S[0];for(const x of S)if(q.dick*(1-cos(PI/(x.length-1)))<(q.liane?.8:.55)*.0011*k)w=x;if(w.length-1>q.s)w=S[0];if(this.gestuetzt&&q.s===8&&w.length===4)w=[0,2,6,8];return[Z,w]}
    let a=.5,b=400;const zahl=k=>{let n=0;for(const q of this.teile){const w=wahl(q,k);if(w)n+=q.spitz&&l===4?3:2*(w[0].length-1)*(w[1].length-1)}return n};if(this.gestuetzt)while(zahl(b)>ziel[l]&&b<1e6)b*=2;for(let i=0;i<22;i++){const k=sqrt(a*b);if(zahl(k)>ziel[l])a=k;else b=k}
    for(const q of this.teile){let w=wahl(q,b);const v=q.st[l-1];if(l&&!v)w=null;if(l&&w){w[0]=w[0].filter(i=>v[0].includes(i));if(w[1].length>v[1].length)w[1]=v[1]}q.st[l]=w}}}
  // Finished point lists of one level with exact glide target on the next
- stufe(l,f=()=>true){const nr=[],I=[],T=[],werte=[],par=this.u;for(const q of this.teile){const w=q.st[l];if(!w||!f(q))continue;if(q.netz){eintragen(q.netz[l],nr,I,T,werte);continue}const[Z,S]=w,o=nr.length,n=q.st[l+1],m=S.length;for(const i of Z)for(const j of S){if(q.spitz&&l===4&&i&&j)continue;const p=q.b+i*q.br+j;nr.push(p);
+ stufe(l,f=()=>true){const nr=[],I=[],T=[],werte=[],spans=[],par=this.u;for(const q of this.teile){const w=q.st[l];if(!w||!f(q))continue
+   if(q.knoten||spans.at(-1)?.twig)spans.push({first:nr.length,index:I.length,twig:q.knoten?q:null})
+   if(q.netz){eintragen(q.netz[l],nr,I,T,werte);continue}const[Z,S]=w,o=nr.length,n=q.st[l+1],m=S.length;for(const i of Z)for(const j of S){if(q.spitz&&l===4&&i&&j)continue;const p=q.b+i*q.br+j;nr.push(p);
     if(!n){T.push([p,p,p,0,0,l+1<5||q.fort?1:0]);continue}
     const[Zn,Sn]=n;let a=0;while(a<Zn.length-2&&Zn[a+1]<=i)a++;let b=0;while(b<Sn.length-2&&Sn[b+1]<=j)b++;const P=(x,y)=>q.b+x*q.br+y,v=(x,k)=>par[2*x+k],r0=P(Zn[a],S[0]),r1=P(Zn[a+1],S[0]),rr=P(i,S[0]),wv=q.art==='riemen'?(i-Zn[a])/(Zn[a+1]-Zn[a]):sat((v(rr,1)-v(r0,1))/((v(r1,1)-v(r0,1))||1e-9)),wu=(j-Sn[b])/(Sn[b+1]-Sn[b]);
     // A falling grid point also divides the
     // Wind phase, the UV and the normal of the preserved corner point.
-    const festerPunkt=q.traegend,spitze=q.spitz&&l===3
+    const festerPunkt=q.traegend,spitze=q.spitz&&l===3,twig=!!q.knoten&&!spitze
     if(this.eckziele){
      const y=i-Zn[a]<=Zn[a+1]-i?Zn[a]:Zn[a+1],x=j-Sn[b]<=Sn[b+1]-j?Sn[b]:Sn[b+1],q=P(y,spitze&&y===Zn.at(-1)?0:x)
+     // Keep the relative distance to each end of a wooden span. Snapping
+     // interior rings to the nearest end can kink the last few frames.
+     if(twig&&S.length===Sn.length&&i>Zn[a]&&i<Zn[a+1]){
+      T.push([P(Zn[a],x),P(Zn[a+1],x),P(Zn[a],x),wv,0,0]);continue
+     }
      if(this.gestuetzt&&festerPunkt&&!this.zielgenau){T.push([P(Zn[a],x),P(Zn[a+1],spitze?0:x),P(Zn[a],x),wv,0,0]);continue}
      T.push([q,q,q,0,0,0]);continue
     }
     const A=P(Zn[a],Sn[b]),C=P(Zn[a],Sn[b+1]),F=P(Zn[a+1],Sn[b]),H=P(Zn[a+1],Sn[b+1]);if(wv+wu<=1)T.push([A,F,C,wv,wu,0]);else T.push([H,F,C,1-wu,1-wv,0])}
    for(let i=1;i<Z.length;i++)for(let k=1;k<m;k++){const a=o+(i-1)*m+k-1,c=a+1,d=o+i*m+k-1,e=d+1;if(q.spitz&&l===4)I.push(a,o+m,c);else I.push(a,d,c,c,d,e)}}
-  return{nr,I,T,werte}}
+  // The shared tube builder winds inward. Wood must face out, just like
+  // its supporting branch, including LOD rings with inserted vertices.
+  for(const [k,s] of spans.entries())if(s.twig){
+    const end=spans[k+1]?.index??I.length
+    for(let i=s.index;i<end;i+=3){const j=I[i+1];I[i+1]=I[i+2];I[i+2]=j}
+  }
+  return{nr,I,T,werte,spans}}
  // Normals of full shape; assembled at the seam of a tube
  normalen(){const P=this.formen?.[0]??this.p,N=new Float32Array(P.length);for(const q of this.teile){const z=(q.art==='rohr'?q.e.length:q.zeilen),br=q.br;for(let i=1;i<z;i++)for(let k=1;k<br;k++){const a=q.b+(i-1)*br+k-1,c=a+1,d=q.b+i*br+k-1,e=d+1;for(const[x,y,w]of[[a,d,c],[c,d,e]]){const s=[0,1,2].map(j=>P[3*y+j]-P[3*x+j]),t=[0,1,2].map(j=>P[3*w+j]-P[3*x+j]),n=kr(s,t);for(const v of[x,y,w])for(let j=0;j<3;j++)N[3*v+j]+=n[j]}}if(q.art==='rohr')for(let i=0;i<z;i++){const a=3*(q.b+i*br),b=a+3*(br-1);for(let j=0;j<3;j++)N[a+j]=N[b+j]=N[a+j]+N[b+j]}}
   // At the top of a rosette, the two edges meet.
@@ -81,7 +100,7 @@ export class Baum{
   const zahl=this.kronendach?.seiten
   const seitlich=zahl&&ab.length>zahl?Array.from({length:zahl},(_,j)=>ab[min(ab.length-1,floor((j+.57)*ab.length/zahl))]):ab
   if(ebene<(this.kronendach?.tiefe??2))for(const [i,,s,w0,h0,rad] of seitlich){const u=i/n;if(ebene===1&&this.r()<.35)continue;this.ast({elter:sid,p:P[vor.length+i].slice(0,3),dir:w0+s*this.z(.6,1.15),auf:h0+this.z(-.15,.55),lang:lang*mix(.72,.42,u)*this.z(.75,1.15),dick:max(.05,rad*this.z(.55,.78)),ende:ebene?.036:.042,ebene:ebene+1,k:rad*.55,knorrig:knorrig*1.05,ziel:this.z(.1,.6),vor:[P[max(0,vor.length+i-1)]]})}
-  this.enden??=[];this.enden.push({p:q,w,h,ebene,dick,...(this.kronendach?{sid}:{})});return P}
+  this.enden??=[];this.enden.push({p:q,w,h,ebene,dick,sid});return P}
  // Partial crowns: light points in flat domes around each Astend; branches grow on it
  krone({breit=[1.0,1.7],flach=.62,dichte=1,schritt=.30,hoch=.35,wachs=40}){const L=[];for(const e of this.enden){const R=this.z(...breit)*(e.ebene===2?.78:e.ebene===1?.95:1.1),c=add(e.p,[cos(e.w)*R*.35,R*hoch,sin(e.w)*R*.35]);this.lappen.push({c,R,ry:R*flach});const n=round(34*dichte*R*R);for(let i=0;i<n;i++){const th=this.z(0,tau),y=-.35+1.35*this.r(),q=sqrt(max(0,1-y*y)),m=.55+.45*cbrt(this.r());L.push([c[0]+cos(th)*q*R*m,c[1]+y*R*flach*m,c[2]+sin(th)*q*R*m])}}
   const N=this.N,erste=N.length;let bekannt=0;const gesucht=new Map();for(let it=0;it<wachs&&L.length;it++){const Z=new Map();for(let i=L.length;i--;){const q=L[i]
@@ -103,7 +122,11 @@ export class Baum{
   for(let i=N.length;i-->0;){const n=N[i];if(n.fest)continue;let s=0;for(const k of n.k)s+=N[k].r**2;n.r=n.k.length?max(.009,sqrt(s)*1.01):.0075}
   this.erste=erste}
  zweige(){const N=this.N,kette=(von,start)=>{const K=[start],P=[N[von].p],R=[min(N[von].r*.85,N[start].r*1.35)];let i=start;for(;;){const n=N[i];P.push(n.p);R.push(n.r);K.push(i);if(!n.k.length)break;let b=n.k[0];for(const k of n.k)if(N[k].r>N[b].r)b=k;for(const k of n.k)if(k!==b)kette(i,k);i=b}
-   const d=R[0];if(d<.0135)return;const s=d>.05?6:d>.028?5:d>.018?4:3;const Q=[],S=[];P.forEach((p,j)=>{if(j===0||j===P.length-1||j%(d>.03?1:2)===0){Q.push(p);S.push(R[j])}});this.zweig.rohr(Q,S,s,[1,1,1],.8);this.zweig.teile.at(-1).knoten=K};
+   const d=R[0];if(d<.0135)return
+   const s=d>.05?6:d>.028?5:d>.018?4:3
+   const {curve,r}=twigProfile(P,R)
+   this.zweig.rohr(curve,r,s,[1,1,1],.8)
+   this.zweig.teile.at(-1).knoten=K};
   for(let i=0;i<this.erste;i++)for(const k of N[i].k)if(!N[k].fest)kette(i,k)}
  // Leave branch: knotted area from 2x2 fields. Box 0..2 in leaf image, 3 = fernwedel, 4 = hanging moss
  karte(p,a,h,L,B,feld,c,{knick=.22,haengen=.18,roll=0,seg=2,drill=0,bis=3,schlicht=0,schild=false,fach=-1}={}){const g=this.laub,[u0,v0,uw,vh]=[[0,0,.5,.5],[.5,0,.5,.5],[0,.5,.5,.5],fach<0?[.5,.5,.2,.5]:[.5+fach*.1,.5,.1,.5],[.7,.5,.14,.5],[.84,.5,.16,.5]][feld],b=g.u.length/2,d=[cos(a)*cos(h),sin(h),sin(a)*cos(h)];let s=no(kr([0,1,0],d));if(!isFinite(s[0])||hypot(...s)<.5)s=[1,0,0];const o=kr(d,s);g.a=p;

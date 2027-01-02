@@ -45,7 +45,7 @@ export function mitWind(src){
  // The Wedels keep the full joint pose up to stage 4.
  // The screen will move the network into the same sector movement,
  // which is also based on the 144 views.
- vor('if (mt.unten && _t >= 1) {',`if (_t>0 && mt.bo && mt.rioPalme && windKanal.aktiv && OR>0 && !Ai.nurAtlas){
+ vor('if (mt.unten && _t >= 1) {',`if (!mt.rioBands && _t>0 && mt.bo && mt.rioPalme && windKanal.aktiv && OR>0 && !Ai.nurAtlas){
                 const breite=Gn(2*ct.r,.57*ct.h)*xr/Gn(.001,is)
                 const last=windKanal.aktiv===2?1:1.24
                 _t=Xm(_t,Ar(_t,1-gi(35*last,66*last,breite)),ts+Fi,is)

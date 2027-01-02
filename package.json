@@ -5,6 +5,9 @@
   "scripts": {
     "setup": "npm ci --prefix engine",
     "build": "node build/start.mjs",
-    "check": "node tests/package.mjs && node tests/roots.mjs && node tests/english.mjs"
+    "check:twigs": "node tests/near-wood.mjs && node tests/leaf-shoots.mjs && node tests/twig-geometry.mjs --all",
+    "check:hybrid": "node tests/hybrid-transition.mjs && node tests/scene-blend.mjs && node tests/soft-canopy.mjs",
+    "check": "node tests/package.mjs && node tests/roots.mjs && node tests/english.mjs && node tests/branches.mjs && node tests/canopy-glb.mjs",
+    "check:canopy": "node tests/hybrid-transition.mjs && node tests/canopy-builder.mjs && node tests/scene-blend.mjs && node tests/botany.mjs && node tests/palm-botany.mjs && node tests/pigments.mjs && node tests/canopy-ui.mjs"
   }
 }

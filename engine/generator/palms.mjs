@@ -206,11 +206,43 @@ function kranz(o,h){
   const feder=z(.845,1.086)*(.379+.621*(1-jung))*F.b*L.breite*laenge*.242
   const stielton=farbe([.697,.546,.262],[.411,.592,.169],1-alter)
   const achse=t=>bahn(t*blattab)
-  const radius=t=>kompakt&&t===1?0:min(.061,h.r*.34)*A.dicke*(1.15-.697*t+.29*exp(-16*t))
-  const st=o.rohr('Blattstiel','bark',stab?kleinrohr:stiel,klein?.541:1.521,achse,radius,
-    (t,a)=>sk(stielton,(.648+.336*t+.107*cos(a))*(.87+.13*hell)),{
-     ...(kompakt?{hinten:true}:{}),artnr:5,elter:fuss>=h.z0?h.herz:h.stamm,ort:fuss>=h.z0?(fuss-h.z0)/(h.H+.39*h.r-h.z0):(fuss-h.start)/(h.holz-h.start),seite:ebene(w+PI*.5),
-     neigung:dreher,rippen:(t,a)=>1+.223*cos(2*a)+.184*sin(a)*t})
+  const R=min(.061,h.r*.34)*A.dicke
+  const radius=t=>kompakt&&t===1?0:R*(1.15-.697*t+.29*exp(-16*t))
+  // Continue the petiole beneath the first pinnae, or into the fan's
+  // central fold. The leaf still starts at its original wind attachment.
+  // A shared cross-section there prevents the coarse tube from cutting
+  // across the curve when a ring disappears in the next mesh.
+  const reach=min(fasan?.23:.19,max(.082,R*8/blattLaenge))
+  const joint=kompakt?.5:fasan?.78:.64
+  const progress=t=>kl((t-joint)/(1-joint))
+  let midrib
+  const axis=t=>t<=joint?achse(t/joint):midrib(reach*progress(t),.5)
+  const section=t=>{
+   const u=min(1,t/joint)
+   const base=R*(1.15-.697*u+.29*exp(-16*u))
+   return base*(1-.18*s(u))*(1-progress(t))**1.18
+  }
+  const grade=kompakt?kleinrohr:stab?kleinrohr.slice(1):stiel
+  // The spare patina channel stores the one-based frond ID. Neutral
+  // (128 after packing) stays untagged for other organs and older meshes.
+  const frond=o.frondCount=(o.frondCount??0)+1
+  const st=o.rohr('Blattstiel','bark',grade,kompakt?.85:klein?.62:1.415,axis,section,
+    (t,a)=>sk(farbe(stielton,c,.8*s((t-.37)/.63)),(.648+.336*t+.107*cos(a))*(.87+.13*hell)),{
+     hinten:true,ring:kompakt?null:joint,artnr:5,elter:fuss>=h.z0?h.herz:h.stamm,ort:fuss>=h.z0?(fuss-h.z0)/(h.H+.39*h.r-h.z0):(fuss-h.start)/(h.holz-h.start),seite:ebene(w+PI*.5),
+     patina:frond<=125?frond*2/255-1:0,
+     koordinate:(t,x)=>[x,min(1,t/joint)+reach*progress(t)],
+     neigung:dreher,rippen:(t,a)=>1+.189*cos(2*a)+.117*sin(a)*t})
+  if(kompakt){
+   // The smallest clumping palms may have just one triangular cone
+   // per distant stalk. Its tip must meet the first row of the leaf.
+   const point=st.fn
+   st.fn=(t,x,l,j)=>{
+    if(l==null)return point(t,x)
+    const n=st.st[l][0],k=round(joint*n)
+    if(n===1&&j===1)return {...point(1,x),p:achse(1),uv:[x,1]}
+    return point(j<=k?joint*j/k:mischen(joint,1,(j-k)/(n-k)),x)
+   }
+  }
   o.B.F.S.push({ast:true,art:0,elter:-1,a:pfad(achse,radius,14),stiel:st})
   const winkel=fasan?z(1.42,1.956)*L.breite:0
   for(let l=0;l<F.lagen;l++){
@@ -244,11 +276,12 @@ function kranz(o,h){
     const y=plus(k,hoch,r*(.126*f*abs(a)-.596*fall+(los+.075*sin(t*10)*f)*(kompakt?.229:1)))
     return plus(y,d,.039*r*f*sin(20*t+3*a))
    }
+   if(!l)midrib=lage
    const ton=(t,x)=>sk(farbwert,(.892+.193*t+.028*sin(PI*x))*(1-.056*abs(x-.5)))
    const folge=fasan?fan:kompakt?[[3,2],[4,2],[6,2],[8,2],[10,2],[12,2],[14,2],[14,4],[18,4]]:wedel
    o.blatt(fasan?'Fächer':'Fieder',folge,(fasan?12.42:6.16)*(l?.799:1)*(.493+.507*f)*(.726+.274*laenge/4)*(kompakt?.697+.97*alter:1),lage,ton,{
     feld:F.lagen===2?l:(j+h.j)%3,wind:(t,x)=>min(1.45,.42*blattLaenge)*t**1.27*(.897+.152*abs(2*x-1)),
-    elter:st,ort:1,ansatz:achse(1),blatt:true
+    elter:st,ort:joint,ansatz:achse(1),blatt:true
    })
   }
  }

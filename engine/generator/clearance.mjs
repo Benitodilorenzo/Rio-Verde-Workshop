@@ -142,7 +142,32 @@ function ordne(B,F,enden){
 }
 export function freiraum(B,F){
  const stamm=[],enden=new Map(B.enden.map(e=>[e.sid,e]))
- let bewegt=ordne(B,F,enden)
+ // Prop roots fix the main axes. Their lateral branches can still turn
+ // at their collars without shifting the weight-bearing attachment.
+ const supported=F.stuetzen?.length>0
+ let bewegt=supported?0:ordne(B,F,enden)
+ const axes=liste(F)
+ // In a free crown, moving a lateral must carry all its secondary
+ // shoots with it. Otherwise their collars detach from the main axis.
+ const children=new Map()
+ for(const axis of axes){
+  if(!children.has(axis.elter))children.set(axis.elter,[])
+  children.get(axis.elter).push(axis)
+ }
+ function moveChildren(parent,f,w,h){
+  for(const child of children.get(parent)??[]){
+   const s=F.S[child.i]
+   F.strang(s.art,s.a.map(p=>f(p)),s)
+   F.S[child.i]={...s,...F.S.pop()}
+   const a=F.S[child.i].a
+   Object.assign(child,linie(F,child.i,a))
+   let j=1
+   for(const node of B.N)if(node.strang===child.i)node.p=a[j++].slice(0,3)
+   const tip=enden.get(child.i)
+   if(tip){tip.p=f(tip.p).slice(0,3);tip.w+=w;tip.h+=h}
+   moveChildren(child.i,f,w,h)
+  }
+ }
  const druck=(probe,spiel)=>{
   let sum=0
   for(const v of stamm){
@@ -158,7 +183,7 @@ export function freiraum(B,F){
   let best=druck(t,spiel),wahl=null,neu=t
   if(best>0)for(const [w,h] of schritte){
    const f=bogen(t.a,w,h),a=t.a.map(f),e=a.at(-1),start=a[1]
-   if(e[1]<start[1]-.31||e[1]>B.kronendach.y+1.32||hypot(e[0],e[2])<hypot(start[0],start[2])-.18)continue
+   if(e[1]<start[1]-.31||e[1]>(B.kronendach?.y??Infinity)+1.32||hypot(e[0],e[2])<hypot(start[0],start[2])-.18)continue
    const geaendert=linie(F,t.i,a),z=druck(geaendert,spiel)
    if(z<best){wahl={f,w,h};neu=geaendert;best=z;if(z<1e-10)break}
   }
@@ -171,12 +196,13 @@ export function freiraum(B,F){
    for(const k of B.N)if(k.strang===t.i)k.p=neu.a[j++].slice(0,3)
    const e=enden.get(t.i)
    if(e){e.p=f(e.p).slice(0,3);e.w+=w;e.h+=h}
+   moveChildren(t.i,f,w,h)
    bewegt++
   }
-  return neu
+  return Object.assign(t,neu)
  }
  let rest=false
- for(const t of liste(F)){
+ for(const t of axes){
   const neu=ordneSeite(t,.047)
   if(t.elter>=0&&druck(neu,.028)>0)rest=true
   stamm.push(neu)
@@ -188,26 +214,37 @@ export function freiraum(B,F){
   for(let i=0;i<stamm.length;i++)stamm[i]=ordneSeite(stamm[i],.031)
   if(zaehler===bewegt)break
  }
- if(F.abzweigung)bewegt+=nachsetzen(B,F,enden)
+ if(F.abzweigung&&!supported)bewegt+=nachsetzen(B,F,enden)
  B.ausgewichen=bewegt
 }
 
-
+// Test the exposed final radii, not the pre-taper estimates. On a free
+// crown, only adjust a whole fork if rotation left a real intersection.
+export function resolveOverlaps(B,F){
+ for(let pass=0;pass<2 && astpaare(F).length;pass++){
+  freiraum(B,F)
+  if(!B.ausgewichen)break
+ }
+ if(!F.abzweigung&&!F.stuetzen?.length&&astpaare(F).length){
+  B.ausgewichen+=nachsetzen(B,F,new Map(B.enden.map(e=>[e.sid,e])),0)
+ }
+}
 
 // In a densely occupied fork, the older branch can also cause
 // Then move a whole branch system a few centimeters on the shaft.
 // Children, starting points, radii and all proportions remain together.
-function nachsetzen(B,F,enden){
+function nachsetzen(B,F,enden,clearance=.014){
  let zahl=0
  for(let runde=0;runde<5;runde++){
   const L=liste(F),paare=[]
   for(let i=1;i<L.length;i++)for(let j=0;j<i;j++){
-   const k=abstand(L[i],L[j],.014)
+   const k=abstand(L[i],L[j],clearance)
    if(k.tief>1e-6)paare.push([L[i],L[j],k.tief])
   }
   if(!paare.length)break
   const [a,b]=paare.sort((a,b)=>b[2]-a[2])[0]
-  const wurzel=t=>t.elter<0?t:L.find(v=>v.i===t.elter)
+  const byId=new Map(L.map(t=>[t.i,t]))
+  const wurzel=t=>t.elter<0?t:wurzel(byId.get(t.elter))
   const A=wurzel(a),C=wurzel(b)
   if(A===C)break
   let bester=null
@@ -218,7 +255,7 @@ function nachsetzen(B,F,enden){
    const druck=v=>{
     let s=0
     for(const p of v)for(const t of andere){
-     const u=p.elter<0&&t.elter>=0?abstand(t,p,.014):abstand(p,t,.014)
+     const u=p.elter<0&&t.elter>=0?abstand(t,p,clearance):abstand(p,t,clearance)
      s+=u.tief*u.tief
     }
     return s

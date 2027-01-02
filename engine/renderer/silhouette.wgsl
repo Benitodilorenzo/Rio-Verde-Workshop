@@ -38,7 +38,7 @@ fn konturbild(o:RasterView,dx:vec3f,dy:vec3f,hub:vec3f)->FarPix{
      let N=cross(e1,e2);
      let h=dot(N,r)/det;
      if(!(h<t&&h> -1.)){continue;}
-     let p=vec4u(v0.w,v1.w,v2.w,punkte[v0.w+3]>>24u);
+     let p=vec4u(v0.w,v1.w,v2.w,surfaceKind(v0.w));
      if(p.w==2u){
         let e=blattUV(p.x);let f=blattUV(p.y)-e;let g=blattUV(p.z)-e;
         let qx=vec2f(dot(I,dx),dot(J,dx))*((1.+h)/det);
@@ -63,7 +63,7 @@ fn konturbild(o:RasterView,dx:vec3f,dy:vec3f,hub:vec3f)->FarPix{
  p.rgb=(mat3x3f(unpack4x8unorm(punkte[a+4]).rgb,unpack4x8unorm(punkte[b+4]).rgb,unpack4x8unorm(punkte[c+4]).rgb)*bary)*o.cs.z;
  p.n=mat3x3f(unpack4x8snorm(punkte[a+3]).xyz,unpack4x8snorm(punkte[b+3]).xyz,unpack4x8snorm(punkte[c+3]).xyz)*bary;
  p.uv=mat3x2f(blattUV(a),blattUV(b),blattUV(c))*bary;
- p.moos=dot(vec3f(unpack4x8unorm(punkte[a+14]).b,unpack4x8unorm(punkte[b+14]).b,unpack4x8unorm(punkte[c+14]).b),bary)*2.-1.;
+ p.moos=dot(vec3f(surfacePatina(a),surfacePatina(b),surfacePatina(c)),bary);
  p.info.w=1.;
  let s=material(p,-.51,true,farbe,dxLocal,dyLocal,tx,ty);
  let n=blattneigung(rot(feldnormal(s.n,p.local,o.bewegung,o.cs.w),o.cs.xy),o.eye.w*s.plant)*select(1.,-1.,!front&&s.plant>.1);

@@ -1,11 +1,12 @@
 // Packs the finished tree for the graphics card: a point list per step, in which each point already knows its glide destination.
 // 29 numbers per point: location 0, normal 3, shade 6, bark coordinate 9, flexibility 11, moss 12, strand 13, height 14 
 import {stufen,besegele} from './branch-surfaces.mjs'
+import {suchbaum} from './distance.mjs'
 import {organe} from './fruit.mjs'
 import {skaliere} from './scale.mjs'
 import {halteSchaft} from './shaft.mjs'
 import {halteAufsitzer,halteRosetten,bogenplatz} from './epiphytes.mjs'
-import {priorisiere,verankere,legeRosettenAn} from './anchoring.mjs'
+import {priorisiere,verankere,legeRosettenAn,freeTwigs} from './anchoring.mjs'
 export const BREIT=29
 const {sin,cos,min,max,hypot,floor,abs}=Math,kl=(x,a,b)=>x<a?a:x>b?b:x,sm=(a,b,x)=>{x=kl((x-a)/(b-a),0,1);return x*x*(3-2*x)}
 const W=[[2.245011,-2.8112315,.45990873,3.6559776],[-.6337090,-.30183603,-2.8279806,1.0031604],[-1.9899901,7.6428989,.51930921,3.2451283],[-.8157335,-1.9373344,-3.0599366,6.0053584],[2.2169488,-1.0973466,4.4056900,1.8382863],[.14798335,9.4295072,3.3251437,1.9718321]]
@@ -27,7 +28,7 @@ export function stamm(roh,moos=1,st=1){const D=new DataView(roh),aus=[];let o=0;
   aus.forEach((g,l)=>g.l=l)
  }
  return aus}
-export function gewaechs(B,dreiecke=40000,holz=null){const aus=[],L=B.laub,Bl=B.blatt,Z=B.zweig,T=dreiecke/40000
+export function gewaechs(B,dreiecke=40000,holz=null,barkSource=holz){const aus=[],L=B.laub,Bl=B.blatt,Z=B.zweig,T=dreiecke/40000
  if(B.schaft&&holz&&B.gerichtet!==holz)halteSchaft(B.F,holz)
  // Lianes get what leaves trunk and leaves from the budget; outwards their share quickly becomes smaller
  const b0=max(1200,min(9500*T,dreiecke-19000*T-L.summe(0)-Bl.summe(0)));const verfuegbar=B.budget?B.budget.L.map((ziel,l)=>max(0,ziel-(holz?.find(t=>t.l===l)?.t??B.budget.holz[l])-L.summe(l)-Bl.summe(l))):[1,.60,.25,.115,.048].map(k=>Math.round(k*b0))
@@ -57,7 +58,26 @@ export function gewaechs(B,dreiecke=40000,holz=null){const aus=[],L=B.laub,Bl=B.
  if(kletter.length&&B.budget?.istHolz)B.ringplatz=B.budget.L.map((ziel,l)=>max(0,ziel-B.budget.istHolz[l]-L.summe(l)-Bl.summe(l)-Z.summe(l)-(l===4?2:0)))
  if(B.stabil&&B.budget?.bleibend&&holz)stufen(Z)
  if(B.budget&&holz)verankere(B,holz)
- else if(B.sicht==='bleibend'&&holz)legeRosettenAn(B,holz)
+ else {
+  freeTwigs(B)
+  if(B.sicht==='bleibend'&&holz)legeRosettenAn(B,holz)
+ }
+ // One sample per branch at its insertion on the full-resolution parent.
+ // Share it across the whole chain and every LOD, including refined rings.
+ if(barkSource&&Z.teile.some(t=>t.knoten)){
+   const surface=suchbaum(barkSource.filter(g=>g.m==='bole'&&g.l===0))
+   const parent=new Map()
+   for(const t of Z.teile)if(t.knoten)for(const k of t.knoten.slice(1))parent.set(k,t)
+   function tint(t){
+     if(t.tint)return t.tint
+     const owner=parent.get(B.N[t.knoten[0]].e)
+     if(owner)return t.tint=tint(owner)
+     const x=t.b*3
+     surface((Z.fuesse?.[0]??Z.z).slice(x,x+3))
+     return t.tint=surface.bark()
+   }
+   for(const t of Z.teile)if(t.knoten)tint(t)
+ }
  for(const[g,m]of[[Z,'bark'],[L,'spray'],[Bl,'lamina']]){if(B.budget||B.sicht==='bleibend')g.eckziele=true
   const U=g.u.slice(),v=U.length/2,N=g.normalen(),C=new Float32Array(3*v),F=new Float32Array(v);
   if(m==='bark')for(let i=0;i<v;i++){for(let j=0;j<3;j++)C[3*i+j]=kl(g.c[3*i+j],.6,1)*[.52,.52,.39][j]}
@@ -88,6 +108,20 @@ export function gewaechs(B,dreiecke=40000,holz=null){const aus=[],L=B.laub,Bl=B.
   for(let l=0;l<5;l++){const s=g.stufe(l),n=s.nr.length,P=g.formen?.[l]??g.p,P1=g.formen?.[l+1]??P,Ziel=g.fuesse?.[l]??g.z;if(!n)continue;const A=new Float32Array(BREIT*n),q=[0,0,0];s.nr.forEach((p,i)=>{const a=BREIT*i,t=s.T[i];if(s.werte[i]){A.set(s.werte[i],a);return}for(let j=0;j<3;j++){A[a+j]=P[3*p+j];A[a+3+j]=N[3*p+j];A[a+6+j]=C[3*p+j]}A[a+9]=U[2*p];A[a+10]=U[2*p+1];A[a+11]=F[p];A[a+14]=P[3*p+1];
     if(t[5]){const ende=g.ablage?.[l].get(p);for(let j=0;j<3;j++)A[a+15+j]=(ende?ende[j]:Ziel[3*p+j])-P[3*p+j]}else{auf(P1,t,0,3,q);for(let j=0;j<3;j++)A[a+15+j]=q[j]-P[3*p+j]}
     auf(N,t,0,3,q);const w=hypot(...q)||1;for(let j=0;j<3;j++)A[a+19+j]=q[j]/w;auf(F,t,0,1,q);A[a+22]=g.eckziele&&t[5]?0:q[0];auf(C,t,0,3,q);for(let j=0;j<3;j++)A[a+23+j]=q[j];A[a+26]=A[a+14]+A[a+16];auf(U,t,0,2,q);A[a+27]=q[0];A[a+28]=q[1]})
+   if(m==='bark')for(const [i,{first,twig}] of s.spans.entries()){
+     if(!twig)continue
+     const end=s.spans[i+1]?.first??n
+     for(let v=first;v<end;v++){
+       const a=v*BREIT
+       A[a+13]=14
+       // The original tube normals, including their next-level targets,
+       // were accumulated before the wood winding was corrected.
+       for(const j of [3,4,5,19,20,21])A[a+j]=-A[a+j]
+       if(!twig.tint)continue
+       for(let j=0;j<3;j++)A[a+6+j]=A[a+23+j]=twig.tint[j]
+       A[a+12]=A[a+18]=twig.tint[3]
+     }
+   }
    aus.push({m,l,n,t:s.I.length/3,A,I:new Uint32Array(s.I)})}}
  if(extras){B.kostenOrgane=extras.kosten;extras.eintragen(aus)}
  if(B.massstab&&B.massstab!==1)skaliere([...(holz??[]),...aus],B.massstab)

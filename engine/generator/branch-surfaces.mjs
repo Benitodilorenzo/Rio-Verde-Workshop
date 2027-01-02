@@ -80,7 +80,10 @@ export function stufen(Z){
      const x=Z.z[p(i)+k]-mix(Z.z[p(a)+k],Z.z[p(b)+k],u)
      d+=x*x
     }
-    const wert=d+.000024*(1+(t(b)-t(a))**2)*u*(1-u)
+    // Compare chord error in physical units. Give long spans and
+    // deflections near the final bud a share of the refinement pool.
+    const span=(t(b)-t(a))*.8
+    const wert=d*(b===q.e.length-1?1.32:1)+.0016*span**4*u*(1-u)
     if(wert>e){e=wert;j=i}
    }
    if(e&&j!=null)frei.push({a,b,j,q,kosten,g:e*(.012+q.dick)*(.6+min(1.7,t(b)-t(a)))/kosten})
@@ -124,12 +127,12 @@ export function stufen(Z){
 // next net. Therefore, place and side of the bud remain
 // during complete ring removal on the wood surface.
 function rand(Z,q,l,j,w){
- const o=3*(q.b+j*q.br),A=Z.fuesse[l]
+ const o=3*(q.b+j*q.br),A=Z.fuesse[l],P=Z.formen[l]
  const beta=2*PI*w/3,d=2*PI/q.s
  const end=l===4&&j&&q.spitz
  const v=[]
  for(let c=0;c<3;c++){
-  const x=Z.p[o+c]-Z.z[o+c],y=(Z.p[o+3+c]-Z.z[o+c]-cos(d)*x)/sin(d)
+  const x=P[o+c]-A[o+c],y=(P[o+3+c]-A[o+c]-cos(d)*x)/sin(d)
   v[c]=A[o+c]+(end?0:cos(beta)*x+sin(beta)*y)
  }
  return v

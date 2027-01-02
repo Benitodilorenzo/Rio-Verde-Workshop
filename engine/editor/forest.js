@@ -1,49 +1,36 @@
 import {VORLAGEN as species} from '../generator/templates.mjs'
 import {windlabor} from './wind.js'
-import {einzelmodell,farben,pflanzendaten} from '../renderer/single.js'
+import {einzelmodell,pflanzendaten} from '../renderer/single.js'
 
 // The workshop retains a camera and a set of controllers.
 // Do not change the blueprint or re-cure the tree.
 export function waldansicht(cv,aktualisieren){
  const $=s=>document.querySelector(s),wind=windlabor()
- const flaeche=$('#waldcanvas'),wald=$('#waldpfad'),alt=$('#referenz'),farbe=$('#lodfarben')
- const kontur=$('#konturwahl'),hinweis=$('#fernkontur')
+ const flaeche=$('#waldcanvas'),lighting=$('#lighting')
  const info=$('#waldfeld'),schieber=$('#trennung'),teilung=$('#netzanteil')
- const feld=$('#stufenband'),legende=$('#legende')
+ const feld=$('#stufenband')
  const req=new URLSearchParams(location.search)
- let g,will=req.get('ansicht')!=='referenz',aktiv=false,bunt=false,fehler='',netz=false,cut=0,webgpu=false
- const press=(b,v)=>b.setAttribute('aria-pressed',String(v))
+ let g,will=req.get('ansicht')!=='referenz',aktiv=false,fehler='',netz=false,cut=0,webgpu=false
  const liste=['0','1','2','3','4','F']
- for(const [i,s] of liste.entries()){
-   const t=document.createElement('span')
-   t.style.setProperty('--stufe',farben[i]);t.textContent=s;t.title=i===5?'Impostor':'Level of detail '+i
-   legende.append(t)
- }
+
  function zeigen(){
    aktiv=!!g
    g?.darstellung(will?'regenwald':'referenz')
    flaeche.hidden=!aktiv;wind.aktiv(aktiv)
-   hinweis.hidden=!aktiv||!g.meta.bytesKontur
-   press(wald,aktiv&&will);press(alt,!aktiv||!will)
-   $('#pfadtext').textContent=!aktiv?'WebGL · Classic view':will?'Soft light and humid haze':'Warm sunlight and crisp shadows'
-   wald.disabled=!g
-   farbe.disabled=!aktiv
-   press(farbe,aktiv&&bunt)
+   if(!aktiv)$('#canopy').hidden=true
+   lighting.value=aktiv&&will?'rainforest':'sunlight'
+   lighting.disabled=!aktiv
    feld.hidden=$('#grenze').hidden=!aktiv||!netz
-   legende.hidden=!aktiv||!bunt
-   info.hidden=!fehler;info.textContent=fehler
-   $('#netz').textContent=aktiv?'Mesh':'Triangles'
+   info.hidden=!fehler
+   info.textContent=fehler?'Limited preview. Open in a browser with WebGPU to edit foliage, lighting and wind.':''
    cut++
    aktualisieren()
  }
- wald.onclick=()=>{will=true;zeigen()}
- alt.onclick=()=>{will=false;zeigen()}
- farbe.onclick=()=>{bunt=!bunt;zeigen()}
- kontur.onchange=()=>{g?.konturen(kontur.value!=='atlas');cut++}
+ lighting.onchange=()=>{will=lighting.value==='rainforest';zeigen()}
  const griff=$('#griff'),strich=$('#strich')
  schieber.oninput=()=>{
    const p=100-schieber.value
-   teilung.textContent=schieber.value+' %'
+   teilung.textContent=schieber.value+'%'
    strich.style.left=p+'%'
    griff.style.left='clamp(20px,'+p+'%,100% - 20px)'
  }
@@ -69,39 +56,39 @@ export function waldansicht(cv,aktualisieren){
    get meta(){return g?.meta},get fehler(){return fehler},
    start(web){
      webgpu=web
-     if(!webgpu)fehler='WebGL 2 · Lighting comparison requires WebGPU.'
+     if(!webgpu)fehler='Lighting requires WebGPU.'
      zeigen()
    },
+   syncMotion:wind.sync,
    packen(netze,p,id){return webgpu?pflanzendaten(netze,p,id):null},
    async laden(modell,laub,rinde){
      if(!modell)return
      fehler=''
      g?.dispose();g=null;aktiv=false
      try{
-       const blatt=document.createElement('canvas'),n=laub.height
-       blatt.width=blatt.height=n
-       blatt.getContext('2d').drawImage(laub,0,0,n,n,0,0,n,n)
+       const n=laub.height,blatt=laub.width===n?laub:document.createElement('canvas')
+       if(blatt!==laub){
+         blatt.width=blatt.height=n
+         blatt.getContext('2d').drawImage(laub,0,0,n,n,0,0,n,n)
+       }
        flaeche.width=cv.width;flaeche.height=cv.height
        g=await einzelmodell(flaeche,{...modell,blatt,rinde},{
-         kompression:req.get('bc')!=='0',fehler:fehlschlag,konturen:kontur.value!=='atlas'
+         kompression:req.get('bc')!=='0',fehler:fehlschlag,konturen:true
        })
        wind.laden(g.wind,species[modell.id]?.name??'Plant');zeigen()
      }catch(e){fehlschlag(e)}
    },
-   tabelle(){
+   tabelle(canopy){
      const zeilen=$('#tafel tbody')
      if(!aktiv)return
-     zeilen.querySelector('.summe')?.remove()
      for(const tr of zeilen.querySelectorAll('tr[data-l]')){
        const i=+tr.dataset.l
        tr.cells[0].textContent=liste[i]+' · '+tr.cells[0].textContent
        if(i===5){tr.cells[1].textContent='variable';tr.cells[2].textContent='2'}
        if(i===4)tr.cells[1].textContent='until fade'
+       if(canopy)tr.cells[1].textContent=i===5?'from '+canopy.bands[4][1]+' m':(i?canopy.bands[i-1][1]:0)+'–'+canopy.bands[i][1]+' m'
      }
-     $('#fazit').textContent='Distances are approximate. The active level depends on distance from the plant, viewing angle and canopy size on screen.'
-     const m=g.meta
-   if(m.bytesKontur)$('#konturhinweis').textContent=m.front.kronen.length?'The impostor checks the shape of the roots, trunk and canopy from the current viewpoint. Select Impostor only to compare.':m.front.bytesPose?'The impostor follows individual fronds in calm weather and storms. Select Impostor only and Precise edges to compare.':'Select Impostor only to compare. Above approximately '+m.kontur[0]+' pixels the shader checks the entire silhouette. The atlas gradually takes over at greater distances.'
-     $('#speicher').textContent='144 views at '+m.zellen[0]+'² px · '+(m.bc?'BC7 + 2 × BC5':'RGBA8')+' · '+((m.bytesAtlas+m.bytesFeld+m.bytesKontur+m.front.bytesPose)/1048576).toLocaleString('en-US',{maximumFractionDigits:2})+' MiB'
+     $('#fazit').textContent=canopy?'Distances include the blend to the next level.':'The distance for each level depends on the camera angle and the size of the plant on screen.'
    },
    bild(kam,X,Y,Z,t,fest,mix,mass,draht){
      if(!aktiv)return
@@ -115,7 +102,7 @@ export function waldansicht(cv,aktualisieren){
      const kamera={x,y,z,view,yaw:Math.atan2(-view[2],view[10]),pitch:Math.asin(Math.max(-1,Math.min(1,-view[6]))),
        cut,near:kam.near,far:kam.far,fov:kam.fov}
      try{
-       const stand=g.draw(kamera,t,{fest,mix,farben:bunt?.77:0,mass,mesh:netz?+schieber.value/100:0})
+       const stand=g.draw(kamera,t,{fest,mix,farben:0,mass,mesh:netz?+schieber.value/100:0})
        wind.update();return stand
      }catch(e){fehlschlag(e)}
    }

@@ -5,10 +5,8 @@ import {VORLAGEN} from '../generator/templates.mjs'
 import {SPREITEN} from '../generator/herb-profiles.mjs'
 import {WEDEL} from '../generator/frond-map.mjs'
 export function gruppe(v){
- if(!Object.keys(v.plan).length)return 'Reference'
  if(v.gruppe)return v.gruppe
- if(!v.botanik)return 'Studies'
- return v.plan.stamm.trieb==='rohr'?'Palms':'Trees'
+ return v.plan.stamm?.trieb==='rohr'?'Palms':'Trees'
 }
 export function auswahl(){
  const gruppen=new Map()
@@ -91,7 +89,7 @@ export function schalter(p,n){
   regler[k]=[titel[k]??t,a,z,schritt]
  }
  if(n==='blaetter'&&!palme&&s.haltung==='stabil'&&!['schild','radschild'].includes(p.blaetter.form))
-  wahl.zweiglinie={name:'Twig shape',werte:{original:'Original',bogen:'Gentle arc'}}
+  wahl.zweiglinie={name:'Twig shape',werte:{original:'Natural',bogen:'Gentle arc'}}
  return {name,wahl,regler}
 }
 const liste=(v,e,m)=>v===1?'1 '+e:v+' '+m
